@@ -177,7 +177,16 @@ void core_recovery(const std::filesystem::path &root){
  const bool prepared=core.prepare_stop();core.cancel_stop();
  sqlite3_exec(blocker,"ROLLBACK",nullptr,nullptr,nullptr);sqlite3_close(blocker);
  check(running&&pending,"transient conflict retains pending data and requested monitoring");
- check(!prepared&&core.capture_enabled(),"cancelled failed exit retains the working collector");
+ // The real WTS state can change while the controlled writer blocks. A locked
+ // desktop must remain paused even after cancellation; requested monitoring and
+ // the input host must survive. Check the synthetic unlock synchronously too.
+ const auto cancelled=core.status();
+ check(!prepared&&cancelled["monitoring"]==true&&cancelled["quiescing"]==false&&cancelled["input_ready"]==true,
+       "cancelled failed exit retains requested monitoring and the working collector");
+ check(core.capture_enabled()==(!cancelled["session_locked"].get<bool>()&&!cancelled["suspended"].get<bool>()),
+       "cancelled exit respects the current Windows session and power gates");
+ SendMessageW(input,WM_WTSSESSION_CHANGE,WTS_SESSION_UNLOCK,0);
+ check(core.capture_enabled(),"unlock after cancelled exit resumes the collector");
  check(failed["storage_diagnostic"]["code"]==SQLITE_BUSY,"raw busy code is available in core status");
  wait_for([&]{return core.status().value("storage_error","").empty();},20);
  check(core.status().value("pending_retry_rows",-1)==0&&core.status()["monitoring"]==true,"automatic recovery saves pending data without disabling capture");
