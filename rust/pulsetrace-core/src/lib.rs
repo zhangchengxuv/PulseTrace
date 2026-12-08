@@ -2,6 +2,7 @@
 //! lend buffers only for synchronous calls; owned models retain Rust state.
 #![recursion_limit = "512"]
 mod campus;
+mod capture_gate;
 #[cfg(all(windows, feature = "sqlite"))]
 mod cloud_archive;
 #[cfg(all(windows, feature = "sqlite"))]

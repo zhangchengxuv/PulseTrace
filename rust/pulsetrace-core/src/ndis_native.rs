@@ -41,6 +41,7 @@ struct Gate {
 struct Shared {
     data: Mutex<Data>,
     gate: Gate,
+    window: Option<Arc<crate::capture_gate::Window>>,
     cutoff: AtomicI64,
     processing: AtomicU32,
     done: AtomicBool,
@@ -158,7 +159,10 @@ unsafe extern "system" fn callback(record: *mut EVENT_RECORD) {
         return;
     }
     let (mut start, mut stop) = (0, 0);
-    if let Some(gate) = shared.gate.callback {
+    if let Some(window) = &shared.window {
+        start = window.load(0);
+        stop = window.load(1);
+    } else if let Some(gate) = shared.gate.callback {
         // SAFETY: native owner retains its noexcept gate and context until stop
         // joins this consumer. The two output slots are disjoint initialized i64s.
         unsafe { gate(shared.gate.context as *mut c_void, &mut start, &mut stop) };
@@ -201,6 +205,7 @@ impl Capture {
             shared: Arc::new(Shared {
                 data: Mutex::new(Data::default()),
                 gate: Gate::default(),
+                window: None,
                 cutoff: AtomicI64::new(0),
                 processing: AtomicU32::new(0),
                 done: AtomicBool::new(false),
@@ -224,6 +229,11 @@ impl Capture {
                 callback: Some(callback),
                 context,
             };
+        }
+    }
+    pub fn set_window(&mut self, window: Option<Arc<crate::capture_gate::Window>>) {
+        if let Some(shared) = Arc::get_mut(&mut self.shared) {
+            shared.window = window;
         }
     }
     fn stopped_error(&self) {

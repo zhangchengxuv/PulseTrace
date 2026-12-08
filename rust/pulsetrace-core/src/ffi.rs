@@ -5,6 +5,71 @@
 use crate::{keyboard, mouse, packet};
 use std::slice;
 
+#[unsafe(no_mangle)]
+extern "C" fn pt_capture_window_new() -> *mut std::sync::Arc<crate::capture_gate::Window> {
+    Box::into_raw(Box::new(std::sync::Arc::new(
+        crate::capture_gate::Window::default(),
+    )))
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_capture_window_delete(
+    window: *mut std::sync::Arc<crate::capture_gate::Window>,
+) {
+    if !window.is_null() {
+        // SAFETY: the adapter returns its uniquely owned handle after final use.
+        drop(unsafe { Box::from_raw(window) });
+    }
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_capture_window_load(
+    window: *const std::sync::Arc<crate::capture_gate::Window>,
+    index: usize,
+) -> i64 {
+    // SAFETY: adapter retains this shared owner while synchronously reading it.
+    unsafe { window.as_ref() }.map_or(0, |w| w.load(index))
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_capture_window_store(
+    window: *const std::sync::Arc<crate::capture_gate::Window>,
+    index: usize,
+    value: i64,
+) {
+    // SAFETY: handle stays alive; Rust synchronizes all cutoff mutations.
+    if let Some(window) = unsafe { window.as_ref() } {
+        window.store(index, value);
+    }
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_capture_window_compare(
+    window: *const std::sync::Arc<crate::capture_gate::Window>,
+    index: usize,
+    expected: *mut i64,
+    value: i64,
+) -> bool {
+    // SAFETY: owner handle lives for the call and expected is an exclusive native
+    // i64 slot; it cannot alias Rust-owned window storage.
+    unsafe {
+        match (window.as_ref(), expected.as_mut()) {
+            (Some(w), Some(e)) => w.compare(index, e, value),
+            _ => false,
+        }
+    }
+}
+#[cfg(all(windows, feature = "native-windows"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_ndis_set_window(
+    model: *mut crate::models::Model,
+    window: *const std::sync::Arc<crate::capture_gate::Window>,
+) {
+    // SAFETY: construction exclusively lends the model; a non-null initialized
+    // owner is cloned so its cutoff state outlives native wrapper destruction.
+    unsafe {
+        if let Some(crate::models::Model::Ndis(capture)) = model.as_mut() {
+            capture.set_window(window.as_ref().cloned());
+        }
+    }
+}
+
 #[cfg(all(windows, feature = "native-windows"))]
 #[unsafe(no_mangle)]
 unsafe extern "C" fn pt_process_gate_target(

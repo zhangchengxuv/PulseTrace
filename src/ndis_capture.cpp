@@ -3,17 +3,12 @@
 namespace pulsetrace {
 namespace {
 extern "C" std::int64_t pt_capture_clock() noexcept;
-extern "C" void pt_ndis_set_gate(void*,void (*)(void*,std::int64_t*,std::int64_t*) noexcept,void*) noexcept;
-void read_window(void* context,std::int64_t* start,std::int64_t* stop) noexcept {
-    if(const auto* window=static_cast<CaptureWindow*>(context)) {
-        *start=window->start.load();*stop=window->stop.load();
-    }
-}
+extern "C" void pt_ndis_set_window(void*,const void*) noexcept;
 }
 std::int64_t capture_clock() noexcept {return pt_capture_clock();}
 struct NdisCapture::Impl {
     rust::Model model{17};
-    explicit Impl(CaptureWindow* window) {pt_ndis_set_gate(model.native_handle(),read_window,window);}
+    explicit Impl(CaptureWindow* window) {pt_ndis_set_window(model.native_handle(),window?window->native_handle():nullptr);}
 };
 NdisCapture::NdisCapture(CaptureWindow* window):p_(std::make_unique<Impl>(window)){}
 NdisCapture::~NdisCapture()=default;
