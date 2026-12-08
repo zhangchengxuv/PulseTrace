@@ -207,7 +207,7 @@ async function validateSettingsCategories(){
 }
 function validateCompactPages(){
  if(!state.self_test)return;
- if(page==='network'&&document.querySelector('.traffic-ranking'))throw Error('Removed network ranking is still mounted');
+ if(page==='network'&&!document.querySelector('.traffic-ranking .ranking-controls'))throw Error('Application traffic controls missing');
  if(page==='keyboard'){
   const node=document.querySelector('[data-disclosure="keyboard.ranking"]');
   if(!node)throw Error('Keyboard ranking disclosure missing');

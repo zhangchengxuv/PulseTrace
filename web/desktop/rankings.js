@@ -33,10 +33,12 @@ function renderTrafficRankings(container){
  container.append(v.root);drawRankingRows();
 }
 async function refreshTrafficRankings(){
- if(page!=='network'||document.hidden||!nativeVisible)return;const v=rankingView,revision=++v.revision;
+ if(page!=='network'||document.hidden||!nativeVisible||globalThis.PulseZen?.active)return;const v=rankingView,revision=++v.revision,generation=viewGeneration;
  if(!v.initialized){v.initialized=true;if(state.config?.ranking_mihomo_enabled&&!state.config?.ranking_windows_enabled)v.source='mihomo';}
- try{const result=await rpc('get_rankings',{from:range.from,to:range.to,source:v.source,kind:v.kind,family:v.family});if(revision!==v.revision)return;v.result=result;drawRankingRows();}
- catch(e){if(revision===v.revision&&v.root)v.root.querySelector('.ranking-status').textContent=rankLabel('query_error');}
+ const params={from:range.from,to:range.to,source:v.source,kind:v.kind,family:v.family};
+ const current=()=>revision===v.revision&&generation===viewGeneration&&page==='network'&&!document.hidden&&nativeVisible&&!globalThis.PulseZen?.active&&params.from===range.from&&params.to===range.to&&params.source===v.source&&params.kind===v.kind&&params.family===v.family;
+ try{const result=await rpc('get_rankings',params);if(!current())return;v.result=result;drawRankingRows();}
+ catch(e){if(current()&&v.root)v.root.querySelector('.ranking-status').textContent=rankLabel('query_error');}
 }
 function rankingSelection(result,view){
  const metric=view.sort==='name'?'total':view.sort,denominator=result.rows.reduce((sum,r)=>sum+Number(r[metric]||0),0),search=view.search.toLocaleLowerCase();
@@ -81,4 +83,10 @@ async function validateTrafficRankingView(){
   for(const r of v.result.rows){if(r.kind!==kind||r.source!=='mihomo'||(family&&r.family!==family)||r.total!==r.upload+r.download||r.total!==r.ipv4_up+r.ipv4_down+r.ipv6_up+r.ipv6_down+r.unknown_family_bytes)throw new Error('Ranking source/family/totals inconsistent');}
   if(v.root.textContent.includes('ranking.'))throw new Error('Ranking translation missing');
  }}finally{testHost.remove();Object.assign(v,saved);}
+ if(page==='network'&&v.root?.isConnected){
+  v.root.scrollIntoView({block:'start',behavior:'instant'});
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  await rpc('selftest_snapshot',{phase:'scrolled'});
+  window.scrollTo({top:0,behavior:'instant'});
+ }
 }
