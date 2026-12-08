@@ -8,6 +8,12 @@ functions; the controller snapshot spells the WinHTTP port alias as `uint16_t`.
 Namespaces and local includes isolate the old code from production symbols.
 Snapshots compile only into the differential test executables, never PulseTrace.
 
+Core RPC and input-snapshot routines were frozen from `209ab29`. The core query
+oracle uses synthetic monitor stubs; its already-validated persistence and campus
+APIs remain shared. The input oracle substitutes a controlled clock and retains
+the original aggregation/handoff routine. These adapters isolate business parity
+from live Windows collection and never intercept another application's input.
+
 Keep them independent from the Rust implementation. The differential replay
 covers capacity limits, reset/removal/copy behavior, invalid input, clock and
 retention boundaries, minute rollups, truncated link/IP headers and every packet

@@ -455,6 +455,8 @@ impl Music {
 }
 
 pub enum Model {
+    CoreView,
+    Input(crate::input_snapshot::Snapshot),
     Usage(Usage),
     Music(Music),
     Update,
@@ -473,6 +475,8 @@ pub enum Model {
 impl Model {
     pub fn new(kind: u32) -> Option<Self> {
         match kind {
+            14 => Some(Self::CoreView),
+            13 => Some(Self::Input(crate::input_snapshot::Snapshot::default())),
             1 => Some(Self::Usage(Usage::default())),
             2 => Some(Self::Music(Music::default())),
             3 => Some(Self::Update),
@@ -492,6 +496,8 @@ impl Model {
     }
     pub fn call(&mut self, operation: &str, p: &Value) -> Answer {
         match self {
+            Self::CoreView => crate::core_view::call(operation, p),
+            Self::Input(v) => v.call(operation, p),
             Self::Usage(v) => v.call(operation, p),
             Self::Music(v) => v.call(operation, p),
             Self::Update => crate::update::call(operation, p),
@@ -517,6 +523,8 @@ impl Model {
     }
     pub fn duplicate(&self) -> Option<Self> {
         Some(match self {
+            Self::CoreView => Self::CoreView,
+            Self::Input(v) => Self::Input(v.clone()),
             Self::Usage(v) => Self::Usage(v.clone()),
             Self::Music(v) => Self::Music(v.clone()),
             Self::Rankings(v) => Self::Rankings(v.clone()),

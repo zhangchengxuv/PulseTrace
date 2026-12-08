@@ -42,7 +42,7 @@ class CoreService final : public InputCallbacks {
         if(music_)music_->invalidate();
         session_locked_.store(locked);
         keyboard_.reset_state();
-        last_coverage_ms_ = 0;
+        {std::lock_guard lock(mutex_);rust::pt_input_pause(input_snapshot_.native_handle(),false);}
         on_flush_requested();
     }
     void on_power_suspended(bool suspended) noexcept override;
@@ -51,8 +51,8 @@ class CoreService final : public InputCallbacks {
 
   private:
     void worker();
-    Json execute(const Json &request, DatabaseManager *connection);
-    void save_config();
+    Json native_context(bool database_available) const;
+    Json native_call(const std::string& operation,const Json& params);
     void retry_final_flush();
     void disable_capture() noexcept {
         std::int64_t unset = 0;
@@ -60,7 +60,6 @@ class CoreService final : public InputCallbacks {
         enabled_.store(false);
     }
     std::filesystem::path data_;
-    std::unique_ptr<MonthlyTrafficStore> monthly_;
     std::unique_ptr<TrafficRankings> rankings_;
     std::unique_ptr<AppUsageMonitor> usage_;
     std::unique_ptr<MusicMonitor> music_;
@@ -71,7 +70,7 @@ class CoreService final : public InputCallbacks {
     std::atomic<bool> enabled_{false}, stopping_{false};
     std::atomic<bool> session_locked_{false}, suspended_{false}, quiescing_{false}, network_rebaseline_{false};
     std::atomic<std::uint64_t> flush_requested_{};
-    std::uint64_t flush_completed_{}, persistence_revision_{};
+    std::uint64_t flush_completed_{};
     Json unsaved_batch_=Json::object();
     std::atomic<HWND> input_window_{};
     std::atomic<unsigned> reset_generation_{};
@@ -83,13 +82,9 @@ class CoreService final : public InputCallbacks {
     std::condition_variable wake_;
     Json state_, input_rows_ = Json::array(), config_;
     Json campus_rules_=Json::object();
-    std::map<std::string,Json> input_pending_;
+    rust::Model input_snapshot_{13};
     std::deque<std::pair<Json, std::function<void(Json)>>> requests_;
     bool input_done_{}, worker_done_{}, clear_requested_{};
-    Json network_rows_ = Json::array();
-    Json network_events_ = Json::array();
     Json unsaved_rows_ = Json::array(), unsaved_events_ = Json::array();
-    std::map<std::int64_t, std::uint64_t> coverage_;
-    std::int64_t last_coverage_ms_{};
 };
 } // namespace pulsetrace

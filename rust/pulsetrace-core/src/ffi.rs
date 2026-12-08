@@ -5,6 +5,165 @@
 use crate::{keyboard, mouse, packet};
 use std::slice;
 
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_input_pause(model: *mut crate::models::Model, clear: bool) {
+    // SAFETY: the core lends its exclusively locked snapshot model for this call.
+    if let Some(crate::models::Model::Input(input)) = unsafe { model.as_mut() } {
+        input.pause(clear);
+    }
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_input_rows(
+    model: *mut crate::models::Model,
+    mice: *const mouse::Minute,
+    mice_len: usize,
+    keys: *const keyboard::Minute,
+    keys_len: usize,
+    lifetime: *const [mouse::Counts; 5],
+    diagnostics: *const mouse::Diagnostics,
+    keyboard_total: u64,
+    keyboard_capacity: u64,
+    minute: i64,
+    now_ms: i64,
+    active: bool,
+    callback: unsafe extern "C" fn(*const u8, usize, *mut std::ffi::c_void),
+    context: *mut std::ffi::c_void,
+) {
+    let result = (|| -> crate::models::Answer {
+        if mice_len > 120 || keys_len > 120 {
+            return Err("Invalid input snapshot capacity".into());
+        }
+        // SAFETY: the input thread lends initialized, disjoint native layouts.
+        // The snapshot model is exclusively locked; all buffers live through this
+        // call. An empty mouse span may be null and is handled before borrowing.
+        let (model, mice, keys, lifetime, diagnostics) = unsafe {
+            (
+                model.as_mut(),
+                if mice_len == 0 {
+                    &[]
+                } else {
+                    slice::from_raw_parts(mice, mice_len)
+                },
+                if keys_len == 0 {
+                    &[]
+                } else {
+                    slice::from_raw_parts(keys, keys_len)
+                },
+                &*lifetime,
+                &*diagnostics,
+            )
+        };
+        let Some(crate::models::Model::Input(snapshot)) = model else {
+            return Err("Input snapshot unavailable".into());
+        };
+        Ok(snapshot.tick(crate::input_snapshot::Input {
+            mice,
+            keys,
+            lifetime,
+            diagnostics,
+            keyboard_total,
+            keyboard_capacity,
+            minute,
+            now_ms,
+            active,
+        }))
+    })();
+    let out = match result {
+        Ok(data) => serde_json::json!({"ok":true,"data":data}),
+        Err(error) => serde_json::json!({"ok":false,"error":error}),
+    }
+    .to_string();
+    // SAFETY: noexcept adapter copies the response before this string is dropped.
+    unsafe { callback(out.as_ptr(), out.len(), context) };
+}
+
+#[cfg(all(windows, feature = "sqlite"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_core_worker(
+    bytes: *const u8,
+    len: usize,
+    host: crate::cloud_service::Callback,
+    context: *mut std::ffi::c_void,
+) {
+    // SAFETY: the native worker lends a UTF-8 data directory and retains its
+    // noexcept callback context until this entire synchronous worker returns.
+    let input = unsafe { slice::from_raw_parts(bytes, len) };
+    if let Ok(path) = std::str::from_utf8(input) {
+        crate::core_worker::run(
+            path.into(),
+            crate::cloud_service::Foreign {
+                context: context as usize,
+                callback: host,
+            },
+        );
+    }
+}
+
+#[cfg(all(windows, feature = "sqlite"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_core_execute(
+    database: *mut crate::models::Model,
+    monthly: *mut crate::models::Model,
+    bytes: *const u8,
+    len: usize,
+    host: crate::cloud_service::Callback,
+    context: *mut std::ffi::c_void,
+    reply: unsafe extern "C" fn(bool, *const u8, usize, *mut std::ffi::c_void),
+) {
+    struct Backend {
+        database: *mut crate::models::Model,
+        monthly: *mut crate::models::Model,
+        host: crate::cloud_service::Foreign,
+    }
+    impl crate::core_logic::Backend for Backend {
+        fn db(&mut self, op: &str, p: &serde_json::Value) -> crate::models::Answer {
+            // SAFETY: the worker exclusively lends its database model for this
+            // synchronous operation; this borrow ends before any host callback.
+            let db = unsafe { self.database.as_mut() }
+                .ok_or("SQLite database unavailable; recovery is pending")?;
+            db.call(op, p)
+        }
+        fn monthly(&mut self, op: &str, p: &serde_json::Value) -> crate::models::Answer {
+            // SAFETY: the worker lends its distinct archive model exclusively.
+            // A missing optional archive is permitted only for conditional clear.
+            let month = unsafe { self.monthly.as_mut() };
+            if op == "clear_if_open" {
+                if let Some(month) = month {
+                    month.call("clear", p)?;
+                }
+                return Ok(serde_json::Value::Null);
+            }
+            month.ok_or("Monthly archive unavailable")?.call(op, p)
+        }
+        fn host(&mut self, op: &str, p: &serde_json::Value) -> crate::models::Answer {
+            let (_, bytes) = self
+                .host
+                .call(serde_json::json!({"operation":op,"params":p}), &[])?;
+            serde_json::from_slice(&bytes).map_err(|e| e.to_string())
+        }
+    }
+    let result = (|| -> crate::models::Answer {
+        // SAFETY: readable request bytes live through this synchronous call.
+        let input = unsafe { slice::from_raw_parts(bytes, len) };
+        let p: serde_json::Value = serde_json::from_slice(input).map_err(|e| e.to_string())?;
+        let mut backend = Backend {
+            database,
+            monthly,
+            host: crate::cloud_service::Foreign {
+                context: context as usize,
+                callback: host,
+            },
+        };
+        crate::core_logic::execute(&p["env"], &p["request"], &mut backend)
+    })();
+    let (ok, out) = match result {
+        Ok(v) => (true, v.to_string()),
+        Err(e) => (false, e),
+    };
+    // SAFETY: noexcept adapter copies the borrowed output before return.
+    unsafe { reply(ok, out.as_ptr(), out.len(), context) };
+}
+
 #[cfg(all(windows, feature = "sqlite"))]
 #[unsafe(no_mangle)]
 unsafe extern "C" fn pt_cloud_service_new(

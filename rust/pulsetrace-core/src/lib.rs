@@ -8,9 +8,15 @@ mod cloud_archive;
 mod cloud_crypto;
 #[cfg(all(windows, feature = "sqlite"))]
 mod cloud_service;
+#[cfg(all(windows, feature = "sqlite"))]
+mod core_logic;
+mod core_view;
+#[cfg(all(windows, feature = "sqlite"))]
+mod core_worker;
 #[cfg(feature = "sqlite")]
 mod database;
 mod ffi;
+mod input_snapshot;
 pub mod keyboard;
 mod models;
 #[cfg(feature = "sqlite")]

@@ -9,6 +9,7 @@ extern "C" {
 void* pt_model_new(std::uint32_t kind) noexcept;
 void* pt_model_clone(const void*) noexcept;
 void pt_model_delete(void*) noexcept;
+void pt_input_pause(void*,bool) noexcept;
 std::uint64_t pt_model_counter(const void*) noexcept;
 bool pt_process_lifetime_contains(std::uint64_t,std::uint64_t,std::uint64_t,std::uint64_t) noexcept;
 std::size_t pt_quote_windows_argument(const std::uint16_t*,std::size_t,std::uint16_t*,std::size_t) noexcept;
@@ -32,6 +33,7 @@ class Model {
     Model(Model&& other) noexcept:handle_(std::exchange(other.handle_,nullptr)){}
     Model& operator=(Model other) noexcept {std::swap(handle_,other.handle_);return *this;}
     std::uint64_t counter()const noexcept{return pt_model_counter(handle_);}
+    void* native_handle()const noexcept{return handle_;}
     Json call(const char* operation,Json params=Json::object()) const {
         const auto request=Json{{"operation",operation},{"params",std::move(params)}}.dump();
         struct Reply {std::string bytes;std::exception_ptr failure;} reply;

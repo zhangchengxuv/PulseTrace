@@ -50,7 +50,7 @@ unsafe extern "C" fn receive(
     };
 }
 impl Foreign {
-    fn call(self, p: Value, data: &[u8]) -> Result<(u32, Vec<u8>), String> {
+    pub(crate) fn call(self, p: Value, data: &[u8]) -> Result<(u32, Vec<u8>), String> {
         let request = p.to_string();
         let mut out: Result<(u32, Vec<u8>), String> = Err("CLOUD_OPERATION_FAILED".into());
         // SAFETY: the owner retains context until stop has joined the worker. The

@@ -1,0 +1,568 @@
+#include "core_oracle.hpp"
+#include "pulsetrace/rust_json.hpp"
+#include <cmath>
+namespace pulsetrace_core_reference {
+void validate_config(const Json& config){rust::Model(9).call("validate",config);}
+Json CoreOracle::execute(const Json &request, DatabaseManager *connection) {
+    const auto database=[&]() -> DatabaseManager& {if(!connection)throw std::runtime_error("SQLite database unavailable; recovery is pending");return *connection;};
+    const auto type = request.at("type").get<std::string>();
+    if(type=="retry_persistence"){on_flush_requested();return {{"retry_requested",true}};}
+    const auto p = request.value("params", Json::object());
+    if (type == "ping")
+        return {{"pong", true}};
+    if (type == "get_status")
+        return status();
+    if(type=="get_campus_status"){
+        Json config,rules;std::string rule_error;{std::lock_guard lock(mutex_);config=config_;rules=campus_rules_;rule_error=state_.value("campus_rule_error","");}
+        const auto url=config.value("campus_portal_url",std::string()),origin=campus_origin(url);
+        Json latest=nullptr;
+        if(connection&&!origin.empty())latest=connection->campus_latest(origin);
+        const auto rule=campus_rule_for(rules,origin);
+        return {{"enabled",config.value("campus_enabled",false)},
+                {"configured",!url.empty()},{"portal_url",url},{"origin",origin},
+                {"refresh_minutes",config.value("campus_refresh_minutes",5)},
+                {"unit_price",config.value("campus_unit_price",0.0)},
+                {"rule",rule},{"latest",latest},{"alerts",campus_thresholds(config,rule,latest,utc_now_ms()).flags()},
+                {"quality_basis","portal-confirmed mapping; values are not inferred from interface totals"},
+                {"rule_error",rule_error}};
+    }
+    if(type=="save_campus_mapping"){
+        Json fields=p.at("fields");normalize_campus_mapping(fields);validate_campus_mapping(fields);
+        std::string url;Json config;{std::lock_guard lock(mutex_);url=config_.value("campus_portal_url",std::string());config=config_;}
+        const auto origin=campus_origin(url);if(origin.empty())throw std::invalid_argument("Configure and save a campus portal URL first");
+        Json rules;{std::lock_guard lock(mutex_);rules=campus_rules_;}
+        Json rule=nullptr;Json portals=Json::array();
+        for(const auto &old:rules["portals"]){
+            if(old.value("origin","")==origin)rule=old;else portals.push_back(old);
+        }
+        if(rule.is_null())rule={{"origin",origin},{"portal_url",url},{"format",1}};
+        rule["origin"]=origin;rule["portal_url"]=url;rule["fields"]=fields;rule["updated_ms"]=utc_now_ms();rule["adapter"]="generic_dom";
+        rule["allowed_origins"]=config.value("campus_allowed_origins",Json::array());
+        rule["refresh_minutes"]=config.value("campus_refresh_minutes",5);
+        rule["unit_price"]=config.value("campus_unit_price",0.0);
+        rule["price_unit"]=config.value("campus_price_unit",std::string("GiB"));
+        rule["last_status"]="confirmed";
+        portals.push_back(rule);rules["portals"]=std::move(portals);save_campus_rules(data_,rules);
+        {std::lock_guard lock(mutex_);campus_rules_=rules;state_["campus_rule_error"]="";state_["campus_rule_updated_ms"]=utc_now_ms();}
+        return {{"saved",true},{"rule",rule}};
+    }
+    if(type=="delete_campus_rule"){
+        std::string url;{std::lock_guard lock(mutex_);url=config_.value("campus_portal_url",std::string());}
+        const auto origin=campus_origin(url);Json rules;{std::lock_guard lock(mutex_);rules=campus_rules_;}
+        Json portals=Json::array();for(const auto &old:rules["portals"])if(old.value("origin","")!=origin)portals.push_back(old);
+        rules["portals"]=std::move(portals);save_campus_rules(data_,rules);
+        {std::lock_guard lock(mutex_);campus_rules_=rules;state_["campus_rule_updated_ms"]=utc_now_ms();}
+        return {{"deleted",true}};
+    }
+    if(type=="save_campus_snapshot"){
+        Json config;{std::lock_guard lock(mutex_);config=config_;}
+        const auto configured=config.value("campus_portal_url",std::string());
+        const auto url=normalize_campus_portal_url(p.at("portal_url").get<std::string>());
+        const auto origin=campus_origin(url),configured_origin=campus_origin(configured);
+        if(origin.empty()||configured_origin.empty()||origin!=configured_origin)throw std::invalid_argument("Snapshot origin is not the configured campus portal");
+        const std::array<const char*,10> campus_values={"balance","free_quota_bytes","free_remaining_bytes","used_free_bytes",
+            "spendable_balance","paid_used_bytes","used_bytes","remaining_bytes","quota_bytes","fee"};
+        for(const auto *key:campus_values){
+            if(p.contains(key)&&!p[key].is_null()){
+                if(!p[key].is_number()||!std::isfinite(p[key].get<double>())||p[key].get<double>()<0)throw std::invalid_argument("Invalid campus snapshot value");
+            }
+        }
+        const auto quality=p.value("quality",std::string());
+        if(quality!="confirmed"&&quality!="auto_recognized"&&quality!="low_confidence"&&quality!="unknown")
+            throw std::invalid_argument("Invalid campus snapshot quality");
+        const auto confidence=p.value("confidence",0.0);
+        if(!std::isfinite(confidence)||confidence<0||confidence>1)throw std::invalid_argument("Invalid campus confidence");
+        const auto cycle=p.value("cycle_text",std::string());if(cycle.size()>128)throw std::invalid_argument("Billing cycle is too long");
+        Json mapped=Json::array();
+        if(p.contains("mapped_fields")){
+            if(!p["mapped_fields"].is_array()||p["mapped_fields"].size()>11)throw std::invalid_argument("Invalid mapped field summary");
+            for(const auto &field:p["mapped_fields"])if(field.is_string()&&field.get<std::string>().size()<=32)mapped.push_back(field);
+        }
+        Json web_values=Json::object();for(const auto *key:campus_values)if(p.contains(key)&&!p[key].is_null())web_values[key]=p[key];
+        Json web_units=Json::object();
+        if(p.contains("source_units")){
+            const auto &units=p["source_units"];
+            if(!units.is_object()||units.size()>7)throw std::invalid_argument("Invalid campus source units");
+            for(const char *key:{"free_quota_bytes","free_remaining_bytes","used_free_bytes","paid_used_bytes","used_bytes","remaining_bytes","quota_bytes"}){
+                if(!units.contains(key)||!web_values.contains(key))continue;
+                if(!units[key].is_string())throw std::invalid_argument("Invalid campus source unit");
+                const auto unit=units[key].get<std::string>();
+                if(unit!="B"&&unit!="KB"&&unit!="MB"&&unit!="GB"&&unit!="TB"&&unit!="KiB"&&unit!="MiB"&&unit!="GiB"&&unit!="TiB")
+                    throw std::invalid_argument("Invalid campus source unit");
+                web_units[key]=unit;
+            }
+        }
+        Json snapshot={{"observed_ms",utc_now_ms()},{"portal_origin",origin},{"portal_url",url},
+                       {"balance",p.value("balance",Json(nullptr))},{"used_bytes",p.value("used_bytes",Json(nullptr))},
+                       {"remaining_bytes",p.value("remaining_bytes",Json(nullptr))},{"quota_bytes",p.value("quota_bytes",Json(nullptr))},
+                       {"fee",p.value("fee",Json(nullptr))},{"cycle_text",cycle},{"quality",quality},{"confidence",confidence},
+                       {"details",{{"mapped_fields",mapped},{"adapter","generic_dom"},{"web_values",web_values},{"web_units",web_units}}}};
+        if(p.contains("raw_readings")){
+            const auto &raw=p.at("raw_readings");const int radix=p.at("traffic_radix").get<int>();
+            if(!raw.is_object()||raw.size()>7||(radix!=1000&&radix!=1024))throw std::invalid_argument("Invalid campus raw measurements");
+            for(const auto &[field,reading]:raw.items()){
+                if(!web_units.contains(field)||!reading.is_object()||!reading.contains("value")||!reading["value"].is_number()||!reading.contains("unit")||reading["unit"]!=web_units[field])throw std::invalid_argument("Invalid campus raw measurement");
+                const double value=reading["value"].get<double>(),normalized=value*campus_unit_factor(reading["unit"].get<std::string>(),radix);
+                if(!std::isfinite(value)||value<0||!std::isfinite(normalized))throw std::invalid_argument("Invalid campus raw value");
+                snapshot["details"]["web_values"][field]=normalized;
+                if(snapshot.contains(field))snapshot[field]=normalized;
+            }
+            Json readings=Json::object();for(const auto &[field,reading]:raw.items())readings[field]={{"value",reading["value"]},{"unit",reading["unit"]}};
+            snapshot["measurement"]={{"raw_readings",readings},{"capture_radix",radix},{"status","captured"},{"basis","portal_convention"}};
+        }else snapshot["measurement"]=campus_measurement(snapshot);
+        database().save_campus_snapshot(snapshot);
+        CampusThresholds thresholds;
+        Json notice=Json::object();
+        try{
+            Json rules;{std::lock_guard lock(mutex_);rules=campus_rules_;}
+            bool found=false;for(auto &rule:rules["portals"])if(rule.value("origin","")==origin){
+                rule["last_status"]=quality;rule["last_sync_ms"]=snapshot["observed_ms"];
+                const auto observed=snapshot.at("observed_ms").get<std::int64_t>();
+                thresholds=campus_thresholds(config,rule,snapshot,observed);
+                if(thresholds.low_free||thresholds.low_balance)
+                    notice=campus_due_alerts(thresholds,rule["alert_receipts"],observed);
+                found=true;break;
+            }
+            if(found){save_campus_rules(data_,rules);std::lock_guard lock(mutex_);campus_rules_=rules;state_["campus_rule_updated_ms"]=utc_now_ms();}
+        }catch(const std::exception &e){notice=Json::object();std::lock_guard lock(mutex_);state_["campus_rule_error"]=e.what();}
+        return {{"saved",true},{"snapshot",snapshot},{"alerts",thresholds.flags()},{"notice",notice}};
+    }
+    if (type == "get_zen_day") {
+        const auto now = utc_now_ms() / 60000;
+        const auto day = StatisticsBuckets(1440, true).start(now);
+        const auto floor = now - 119;
+        auto total = database().activity_counts(day, now + 1, 0, false, session_, floor).at(0);
+        Json result;
+        Json live;
+        {
+            std::lock_guard lock(mutex_);
+            live = input_rows_;
+            result = {{"day", day}, {"session", state_.at("session")},
+                      {"keys", state_.value("keyboard_presses_session", std::uint64_t(0))},
+                      {"clicks", state_.value("mouse_clicks_session", std::uint64_t(0))}};
+        }
+        for (const auto &r : live) {
+            const auto minute = r.at("minute").get<std::int64_t>();
+            if (minute >= floor && minute >= day && minute <= now)
+                total.add(r.at("module"), r.at("metric"), r.at("value").get<std::int64_t>());
+        }
+        result["day_keys"] = total.keyboard.value_or(0);
+        result["day_clicks"] = total.mouse.value_or(0);
+        return result;
+    }
+    if(type=="get_history_bounds")return database().history_bounds();
+    if (type == "get_music_insights") {
+        // Opt-out also guards direct requests from opening the database or reading live snapshots.
+        if (!config_.value("music_enabled", false))
+            return {{"leaderboard", Json::array()}, {"soundtracks", Json::array()}, {"trend", Json::array()}};
+        const auto from = p.at("from").get<std::int64_t>(), to = p.at("to").get<std::int64_t>();
+        const auto floor = utc_now_ms() / 60000 - 119;
+        MusicInsightLive live;
+        live.session = session_;
+        live.input_floor = live.music_floor = live.usage_floor = floor;
+        for (const auto &r : music_->rows()) {
+            const auto minute = r.at("minute").get<std::int64_t>();
+            live.music_floor = std::min(live.music_floor, minute);
+            if (minute >= from && minute < to)
+                live.music.push_back(r);
+        }
+        for (const auto &r : usage_->rows()) {
+            const auto minute = r.at("minute").get<std::int64_t>();
+            live.usage_floor = std::min(live.usage_floor, minute);
+            if (minute >= from && minute < to)
+                live.usage.push_back({{"minute", minute}, {"key", r.at("key")}, {"name", r.at("name")},
+                                      {"foreground_ms", r.at("foreground_ms")}});
+        }
+        std::map<std::int64_t, ActivityCounts> input;
+        {
+            std::lock_guard lock(mutex_);
+            for (const auto &r : input_rows_) {
+                const auto minute = r.at("minute").get<std::int64_t>();
+                if (minute >= floor && minute >= from && minute < to &&
+                    (r.at("module") == "keyboard" || r.at("module") == "coverage"))
+                    input[minute].add(r.at("module"), r.at("metric"), r.at("value").get<std::int64_t>());
+            }
+        }
+        for (const auto &[minute, bin] : input)
+            live.input.push_back(Json::array({minute, bin.keyboard.value_or(0),
+                                           std::clamp(bin.coverage.value_or(0), std::int64_t(0), std::int64_t(60000))}));
+        auto &db = database();
+        auto result = db.music_insights(p, live);
+        auto &trend = result["trend"] = Json::array();
+        const auto width = p.at("bucket").get<int>();
+        const bool local = p.at("time_zone") == "local";
+        if (from > 0 && width < 1440 && to - from <= 26 * 60 &&
+            (!result["leaderboard"].empty() || !result["soundtracks"].empty())) {
+            StatisticsBuckets days(1440, local), buckets(width, local);
+            if (days.start(from) == days.start(to - 1)) {
+                auto samples = db.activity_counts(from, to, width, local, session_, floor);
+                for (const auto &[minute, sample] : input) {
+                    auto &bin = samples[buckets.start(minute)];
+                    if (sample.keyboard)
+                        bin.add("keyboard", "", *sample.keyboard);
+                    if (sample.coverage)
+                        bin.add("coverage", "observed_ms", *sample.coverage);
+                }
+                for (const auto &[minute, bin] : samples)
+                    if (bin.keyboard || bin.coverage.value_or(0) > 0)
+                        trend.push_back({{"minute", minute}, {"presses", bin.keyboard.value_or(0)}});
+            }
+        }
+        return result;
+    }
+    if(type=="get_music"||type=="export_music"){
+        const auto from=p.at("from").get<std::int64_t>(),to=p.at("to").get<std::int64_t>();
+        const auto live=music_->rows();auto floor=utc_now_ms()/60000-119;
+        for(const auto &r:live)floor=std::min(floor,r.at("minute").get<std::int64_t>());
+        auto values=database().music(from,to,session_,floor);
+        for(const auto &r:live)if(r["minute"]>=from&&r["minute"]<to)values.push_back(r);
+        if(type=="export_music"){
+            const auto name="pulsetrace-music-"+std::to_string(utc_now_ms())+".csv";std::ofstream out(data_/name,std::ios::binary);
+            const auto field=[](std::string text){if(!text.empty()&&std::string("=+-@\t\r\n").find(text.front())!=std::string::npos)text="'"+text;std::string result="\"";for(char c:text){if(c=='"')result+='"';result+=c;}return result+'"';};
+            out<<"\xEF\xBB\xBFutc_minute,player,title,artist,album,duration_ms,detected_played_ms,qualified_plays\r\n";
+            for(const auto &r:values)out<<r["minute"]<<','<<field(r["player"])<<','<<field(r["title"])<<','<<field(r["artist"])<<','<<field(r["album"])<<','<<r["duration_ms"]<<','<<r["played_ms"]<<','<<r["plays"]<<"\r\n";
+            out.close();if(!out)throw std::runtime_error("Music export failed");return {{"file",name}};
+        }
+        return {{"rows",values},{"status",music_->status()},{"precision","minute"}};
+    }
+    if(type=="get_active_duration"||type=="get_app_usage"||type=="export_app_usage"){
+        const auto from=p.at("from").get<std::int64_t>(),to=p.at("to").get<std::int64_t>();
+        const auto live=usage_->rows();auto floor=utc_now_ms()/60000-119;
+        for(const auto &r:live)floor=std::min(floor,r.at("minute").get<std::int64_t>());
+        if(type=="get_active_duration"){
+            auto duration=database().active_duration(from,to,session_,floor);
+            for(const auto &r:live)if(r["minute"]>=from&&r["minute"]<to)
+                duration=(duration.is_null()?0:duration.get<std::int64_t>())+r.at("active_ms").get<std::int64_t>();
+            return {{"active_ms",duration}};
+        }
+        const int bucket=type=="export_app_usage"?1:p.value("bucket",1);
+        const bool local=type=="get_app_usage"&&p.value("time_zone","UTC")=="local";
+        StatisticsBuckets buckets(bucket,local);
+        auto values=database().usage(from,to,session_,floor,bucket,local);
+        for(auto r:live)if(r["minute"]>=from&&r["minute"]<to){r["minute"]=buckets.start(r["minute"]);values.push_back(std::move(r));}
+        if(type!="export_app_usage"){
+            std::map<std::pair<std::int64_t,std::string>,Json> grouped;
+            for(auto r:values){const auto key=std::make_pair(r["minute"].get<std::int64_t>(),r["key"].get<std::string>());
+                if(!grouped.contains(key))grouped[key]=r;else for(const char *f:{"foreground_ms","active_ms"})grouped[key][f]=grouped[key][f].get<std::uint64_t>()+r[f].get<std::uint64_t>();}
+            values=Json::array();for(const auto &[key,r]:grouped)values.push_back(r);
+        }
+        if(type=="export_app_usage"){
+            const auto name="pulsetrace-app-usage-"+std::to_string(utc_now_ms())+".csv";std::ofstream out(data_/name,std::ios::binary);
+            const auto field=[](std::string text){if(!text.empty()&&std::string("=+-@\t\r").find(text.front())!=std::string::npos)text="'"+text;std::string result="\"";for(char c:text){if(c=='"')result+='"';result+=c;}return result+'"';};
+            out<<"utc_minute,application,name,foreground_ms,active_ms\r\n";for(const auto &r:values)out<<r["minute"]<<','<<field(r["key"])<<','<<field(r["name"])<<','<<r["foreground_ms"]<<','<<r["active_ms"]<<"\r\n";
+            out.close();if(!out)throw std::runtime_error("Usage export failed");return {{"file",name}};
+        }return {{"rows",values},{"status",usage_->status()},{"precision","minute"}};
+    }
+    if(type=="get_usage_icon"){
+        const auto key=p.at("key").get<std::string>();std::string path;for(const auto &r:usage_->rows())if(r["key"]==key){path=r["path"];break;}
+        if(path.empty())path=database().usage_icon_path(key);
+        return {{"icon",config_.value("usage_icons",true)?application_icon(path):""}};
+    }
+    if(type=="get_ranking_status")return rankings_->status();
+    if(type=="get_ranking_icon"){
+        const std::string source=p.at("source"),key=p.at("key");const auto cache=source+"/"+key;
+        if(!ranking_icons_.contains(cache)){
+            if(ranking_icons_.size()>=128)ranking_icons_.clear();std::string path=database().ranking_icon_path(source,key);
+            for(const auto &r:rankings_->rows())if(r["source"]==source&&r["kind"]=="app"&&r["key"]==key){path=r["path"];break;}
+            ranking_icons_[cache]=application_icon(path);
+        }return {{"icon",ranking_icons_[cache]}};
+    }
+    if(type=="set_mihomo_secret"){rankings_->set_secret(p.at("secret"));return {{"saved",true}};}
+    if(type=="clear_ranking_domains"){
+        if(enabled_.load())throw std::runtime_error("ranking_pause_required");
+        database().clear_rankings(true);rankings_->clear(true);
+        Json retained=Json::array();for(const auto &r:unsaved_rankings_)if(r["kind"]!="domain")retained.push_back(r);unsaved_rankings_=std::move(retained);
+        return {{"cleared",true}};
+    }
+    if(type=="get_rankings"){
+        const auto from=p.at("from").get<std::int64_t>(),to=p.at("to").get<std::int64_t>();const std::string source=p.at("source"),kind=p.at("kind");const int family=p.at("family");
+        const auto live=rankings_->rows();auto floor=utc_now_ms()/60000-119;
+        for(const auto &r:live)floor=std::min(floor,r.at("minute").get<std::int64_t>());
+        auto values=database().rankings(from,to,source,kind,session_,floor);
+        for(const auto &r:live)if(r["source"]==source&&r["kind"]==kind&&r["minute"]>=from&&r["minute"]<to)values.push_back(r);
+        std::map<std::string,Json> grouped;unsigned flags=0;
+        for(const auto &r:values){if(family&&r["family"]!=family)continue;const std::string key=r["key"];auto &a=grouped[key];if(a.is_null()){a=r;a.erase("minute");a["upload"]=0ULL;a["download"]=0ULL;a["quality"]=0u;a["ipv4_up"]=0ULL;a["ipv4_down"]=0ULL;a["ipv6_up"]=0ULL;a["ipv6_down"]=0ULL;a["unknown_family_bytes"]=0ULL;a["up_bps"]=nullptr;a["down_bps"]=nullptr;}
+            for(const char *field:{"upload","download"})a[field]=a[field].get<std::uint64_t>()+r[field].get<std::uint64_t>();
+            const std::string prefix=r["family"]==4?"ipv4_":r["family"]==6?"ipv6_":"";
+            if(prefix.empty())a["unknown_family_bytes"]=a["unknown_family_bytes"].get<std::uint64_t>()+r["upload"].get<std::uint64_t>()+r["download"].get<std::uint64_t>();else{a[prefix+"up"]=a[prefix+"up"].get<std::uint64_t>()+r["upload"].get<std::uint64_t>();a[prefix+"down"]=a[prefix+"down"].get<std::uint64_t>()+r["download"].get<std::uint64_t>();}
+            a["quality"]=a["quality"].get<unsigned>()|r["quality"].get<unsigned>();flags|=r["quality"].get<unsigned>();
+        }
+        for(const auto &rate:rankings_->rates())if(rate["source"]==source&&rate["kind"]==kind&&(!family||rate["family"]==family)&&grouped.contains(rate["key"].get<std::string>())){auto &a=grouped.at(rate["key"]);for(const char *field:{"up_bps","down_bps"})a[field]=(a[field].is_null()?0:a[field].get<double>())+rate[field].get<double>();}
+        Json result=Json::array();for(auto &[key,r]:grouped){r["family"]=family;r["total"]=r["upload"].get<std::uint64_t>()+r["download"].get<std::uint64_t>();result.push_back(std::move(r));}
+        return {{"rows",result},{"status",rankings_->status()},{"source",source},{"basis",source=="mihomo"?"connection_payload_counters":"etw_reported_size"},{"quality_flags",flags},{"reference_validated",false},{"sources_additive",false},{"time_basis",source=="mihomo"?"sample_end_minute":"event_minute"}};
+    }
+    if (type == "get_network_calendar") {auto result=(monthly_?monthly_.get():throw std::runtime_error("Monthly archive unavailable"))->daily(p.value("month",""));result["last_flush_ms"]=status().value("archive_flush_ms",std::int64_t(0));return result;}
+    if (type == "get_monthly_traffic") {
+        auto result = (monthly_?monthly_.get():throw std::runtime_error("Monthly archive unavailable"))->query(p.value("month", ""));
+        result["last_flush_ms"] = status().value("archive_flush_ms",std::int64_t(0));
+        return result;
+    }
+    if (type == "set_monitoring") {
+        const bool active = p.at("enabled").get<bool>();
+        if(active&&(quiescing_.load()||stopping_.load()))throw std::runtime_error("Exit is pending; cancel it before resuming monitoring");
+        {
+            std::lock_guard lock(mutex_);
+            if (active && !state_["input_error"].get<std::string>().empty())
+                throw std::runtime_error("Resolve input registration error before enabling capture");
+        }
+        ++reset_generation_;
+        if (auto h = input_window_.load())
+            PostMessageW(h, WM_APP + 16, 0, 0);
+        if (active) {
+            capture_window_.start.store(capture_clock());
+            capture_window_.stop.store(0);
+        } else
+            capture_window_.stop.store(capture_clock());
+        enabled_.store(active);
+        rankings_->configure(config_,active&&!session_locked_.load());
+        usage_->configure(config_,active&&!session_locked_.load());music_->configure(config_,active&&!session_locked_.load()&&!suspended_.load()&&!quiescing_.load());
+        return status();
+    }
+    if (type == "get_activity") {
+        const auto from = p.at("from").get<std::int64_t>(), to = p.at("to").get<std::int64_t>();
+        const auto view = p.at("view").get<std::string>(), metric = p.value("metric", "");
+        const bool local = p.at("time_zone") == "local";
+        const int bucket = view == "year" ? 1440 : view == "rhythm" ? 60 : 0;
+        StatisticsBuckets buckets(bucket ? bucket : 1, local);
+        auto floor = utc_now_ms() / 60000 - 119;
+        Json result = Json::array();
+        if (metric == "active" || metric == "music") {
+            const bool music = metric == "music";
+            if (music && !config_.value("music_enabled", false))
+                return {{"rows", result}};
+            const auto live = music ? music_->rows() : usage_->rows();
+            for (const auto &r : live)
+                floor = std::min(floor, r.at("minute").get<std::int64_t>());
+            auto days = database().activity_duration(from, to, music, local, session_, floor);
+            for (const auto &r : live) {
+                const auto minute = r.at("minute").get<std::int64_t>();
+                if (minute >= from && minute < to)
+                    days[buckets.start(minute)] += r.at(music ? "played_ms" : "active_ms").get<std::int64_t>();
+            }
+            for (const auto &[minute, value] : days)
+                result.push_back({{"minute", minute}, {"value", value}});
+            return {{"rows", result}};
+        }
+        auto totals = database().activity_counts(from, to, bucket, local, session_, floor);
+        const auto merge = [&](const Json &live) {
+            for (const auto &r : live) {
+                const auto minute = r.at("minute").get<std::int64_t>();
+                if (minute >= floor && minute >= from && minute < to)
+                    totals[bucket ? buckets.start(minute) : 0].add(r.at("module"), r.at("metric"),
+                                                                  r.at("value").get<std::int64_t>());
+            }
+        };
+        Json live_input;
+        {
+            std::lock_guard lock(mutex_);
+            live_input = input_rows_;
+        }
+        merge(live_input);
+        merge(network_rows_);
+        if (view == "summary") {
+            const auto &counts = totals[0];
+            const auto number = [](const std::optional<std::int64_t> &value) {
+                return value ? Json(*value) : Json(nullptr);
+            };
+            return {{"totals", {{"keyboard", number(counts.keyboard)}, {"mouse", number(counts.mouse)},
+                                {"wheel", number(counts.wheel)}, {"coverage", number(counts.coverage)},
+                                {"network", number(counts.network)}}}};
+        }
+        for (const auto &[minute, counts] : totals) {
+            std::optional<std::int64_t> value;
+            if (view == "rhythm") {
+                if (counts.keyboard || counts.mouse || counts.coverage.value_or(0) > 0)
+                    value = counts.keyboard.value_or(0) + counts.mouse.value_or(0);
+            } else if (metric == "network") {
+                value = counts.network;
+            } else {
+                value = metric == "keyboard" ? counts.keyboard : counts.mouse;
+                if (!value && counts.coverage.value_or(0) > 0)
+                    value = 0;
+            }
+            if (value)
+                result.push_back({{"minute", minute}, {"value", *value}});
+        }
+        return {{"rows", result}};
+    }
+    if (type == "get_statistics") {
+        const auto from = p.at("from").get<std::int64_t>(), to = p.at("to").get<std::int64_t>(),
+                   floor = utc_now_ms() / 60000 - 119;
+        const int bucket = p.value("bucket", 1);
+        const bool local = p.value("time_zone", "UTC") == "local";
+        StatisticsBuckets buckets(bucket, local);
+        auto historical = database().query(from, to, bucket, session_, floor, local);
+        Json live;
+        {
+            std::lock_guard lock(mutex_);
+            live = input_rows_;
+        }
+        for (const auto &r : network_rows_)
+            live.push_back(r);
+        std::map<std::tuple<std::int64_t, std::string, std::string>, std::int64_t> values;
+        for (const auto &r : historical)
+            values[{r["minute"], r["module"], r["metric"]}] += r["value"].get<std::int64_t>();
+        for (const auto &r : live) {
+            auto minute = r["minute"].get<std::int64_t>();
+            if (minute >= floor && minute >= from && minute < to)
+                values[{buckets.start(minute), r["module"], r["metric"]}] +=
+                    r["value"].get<std::int64_t>();
+        }
+        Json result = Json::array();
+        for (const auto &[key, value] : values)
+            result.push_back({{"minute", std::get<0>(key)},
+                              {"module", std::get<1>(key)},
+                              {"metric", std::get<2>(key)},
+                              {"value", value}});
+        auto events = database().network_events(from, to);
+        for (const auto &e : network_events_) {
+            auto ms = e["observed_ms"].get<std::int64_t>();
+            if (ms >= from * 60000 && ms < to * 60000)
+                events.push_back(e);
+        }
+        auto protocol = database().protocol_samples(from, to, bucket, session_, floor, local);
+        // Capture sources and packet-length bases are distinct observations, never additive.
+        using ProtocolKey = std::tuple<std::int64_t, std::string, std::string, std::string>;
+        const auto protocol_key = [](const Json &record) -> ProtocolKey {
+            return {record.at("minute"), record.at("interface_id"), record.at("source"), record.at("basis")};
+        };
+        std::map<ProtocolKey, Json> live_protocol;
+        for (const auto &r : network_rows_)
+            if (r.contains("ip_record")) {
+                const auto &p = r["ip_record"];
+                auto m = p["minute"].get<std::int64_t>();
+                if (m >= floor && m >= from && m < to)
+                    live_protocol[protocol_key(p)] = p;
+            }
+        std::map<ProtocolKey, Json> grouped;
+        const auto merge = [&](Json p) {
+            const auto key = protocol_key(p);
+            if (!grouped.contains(key)) {
+                grouped[key] = std::move(p);
+                return;
+            }
+            auto &old = grouped[key];
+            for (const auto *k :
+                 {"ipv4_up", "ipv4_down", "ipv6_up", "ipv6_down", "accepted", "rejected", "unsupported"})
+                old[k] = old[k].get<std::uint64_t>() + p[k].get<std::uint64_t>();
+            for (const auto *k : {"events_lost", "buffers_lost"})
+                old[k] = std::max(old[k].get<std::uint64_t>(), p[k].get<std::uint64_t>());
+            if (p["quality"] == "incomplete_observation")
+                old["quality"] = "incomplete_observation";
+        };
+        for (const auto &p : protocol)
+            merge(p);
+        for (auto &[key, p] : live_protocol) {
+            p["minute"] = buckets.start(p["minute"]);
+            merge(std::move(p));
+        }
+        protocol = Json::array();
+        for (const auto &[key, p] : grouped)
+            protocol.push_back(p);
+        return {{"rows", result},
+                {"network_events", events},
+                {"protocol_samples", protocol},
+                {"legacy_protocol_split", "unknown"},
+                {"from", from},
+                {"to", to},
+                {"time_zone", local ? "local" : "UTC"},
+                {"freshness", "实时聚合快照 + SQLite 历史；快照约 1 秒更新"}};
+    }
+    if (type == "set_config") {
+        std::lock_guard lock(mutex_);
+        Json next = config_;
+        for (auto it = p.begin(); it != p.end(); ++it) {
+            if (!next.contains(it.key()) ||
+                (it.value().type() != next[it.key()].type() &&
+                 !(it.value().is_number_integer() && next[it.key()].is_number_integer())))
+                throw std::invalid_argument("Unknown setting or wrong value type");
+            next[it.key()] = it.value();
+        }
+        validate_config(next);
+        auto previous = config_;
+        config_ = next;
+        try {
+            save_config();
+        } catch (...) {
+            config_ = previous;
+            throw;
+        }
+        rankings_->configure(config_,enabled_.load()&&!session_locked_.load());
+        usage_->configure(config_,enabled_.load()&&!session_locked_.load());music_->configure(config_,capture_enabled());
+        return config_;
+    }
+    if(type=="backup_database"||type=="cloud_snapshot"){
+        const bool temporary=type=="cloud_snapshot";
+        const auto base=temporary?data_/"cloud"/"snapshots":data_/"backups";
+        const auto folder=base/((temporary?"snapshot-":"manual-")+std::to_string(utc_now_ms())+"-"+std::to_string(GetTickCount64()));std::filesystem::create_directories(folder);
+        try{
+        database().backup(folder/"monitor.db");
+        if(std::filesystem::exists(data_/"network-months"))for(const auto &item:std::filesystem::directory_iterator(data_/"network-months")){
+            if(!item.is_regular_file())continue;const auto ext=item.path().extension();
+            std::filesystem::create_directories(folder/"network-months");
+            if(ext==".sqlite3")DatabaseManager::backup_file(item.path(),folder/"network-months"/item.path().filename());
+            else if(ext==".json")std::filesystem::copy_file(item.path(),folder/"network-months"/item.path().filename());
+        }
+        {std::ofstream cfg(folder/"config.json");cfg<<config_.dump(2);if(!cfg)throw std::runtime_error("Cannot backup configuration");}
+        const auto name=folder.u8string();return {{"directory",std::string(name.begin(),name.end())},{"basis","committed SQLite snapshots"}};
+        }catch(...){if(temporary&&std::filesystem::weakly_canonical(folder).parent_path()==std::filesystem::weakly_canonical(data_/"cloud")/"snapshots"){std::error_code error;std::filesystem::remove_all(folder,error);}throw;}
+    }
+    if (type == "export_csv") {
+        auto name = "pulsetrace-export-" + std::to_string(utc_now_ms()) + ".csv";
+        auto report = execute({{"type", "get_statistics"},
+                               {"params", {{"from", p.at("from")}, {"to", p.at("to")}, {"bucket", 1}}}},
+                              connection);
+        const auto &data = report["rows"];
+        std::ofstream out(data_ / name, std::ios::binary);
+        out << "utc_minute,module,metric,value\r\n";
+        for (const auto &r : data)
+            out << r["minute"] << ',' << r["module"].get<std::string>() << ','
+                << r["metric"].get<std::string>() << ',' << r["value"] << "\r\n";
+        out.close();
+        if (!out)
+            throw std::runtime_error("Export write failed");
+        const auto protocol_name = "pulsetrace-ip-observation-" + std::to_string(utc_now_ms()) + ".csv";
+        std::ofstream ip(data_ / protocol_name, std::ios::binary);
+        ip << "utc_minute,interface_id,ipv4_up_observed,ipv4_down_observed,ipv6_up_observed,ipv6_down_"
+              "observed,source,basis,quality,accepted,rejected,events_lost,buffers_lost,reference_"
+              "validated\r\n";
+        for (const auto &r : report["protocol_samples"]) {
+            ip << r["minute"] << ',' << std::quoted(r["interface_id"].get<std::string>(), '"', '"');
+            for (const auto *k : {"ipv4_up", "ipv4_down", "ipv6_up", "ipv6_down"})
+                ip << ',' << r[k];
+            for (const auto *k : {"source", "basis", "quality"})
+                ip << ',' << std::quoted(r[k].get<std::string>(), '"', '"');
+            for (const auto *k : {"accepted", "rejected", "events_lost", "buffers_lost"})
+                ip << ',' << r[k];
+            ip << ",false\r\n";
+        }
+        ip.close();
+        if (!ip)
+            throw std::runtime_error("Protocol quality export write failed");
+        return {{"file", name}, {"protocol_file", protocol_name}};
+    }
+    if (type == "clear_data") {
+        if (p.value("confirmation", "") != "DELETE")
+            throw std::invalid_argument("Explicit DELETE confirmation required");
+        if (enabled_.load())
+            throw std::runtime_error("Pause monitoring before clearing data");
+        if (auto h = input_window_.load()) {
+            DWORD_PTR result{};
+            if (!SendMessageTimeoutW(h, WM_APP + 17, 0, 0, SMTO_ABORTIFHUNG, 3000, &result) || !result)
+                throw std::runtime_error("Input reset did not complete; database preserved");
+        }
+        PendingStore pending(data_/"pending");std::vector<std::string> sessions{session_};for(const auto &file:pending.files())sessions.push_back(file.stem().string());
+        database().clear(sessions);
+        if(monthly_)monthly_->clear();
+        for(const auto &session:sessions)try{pending.acknowledge(session);}catch(...){}
+        session_=std::to_string(utc_now_ms())+"-"+std::to_string(GetCurrentProcessId())+"-"+std::to_string(reset_generation_.load());persistence_revision_=0;
+        {std::lock_guard lock(mutex_);state_["session"]=session_;unsaved_batch_=Json::object();}
+        rankings_->clear(false);usage_->clear();music_->clear();unsaved_usage_=Json::array();
+        {std::lock_guard lock(mutex_);unsaved_rows_=Json::array();unsaved_events_=Json::array();unsaved_rankings_=Json::array();state_["pending_retry_rows"]=0;}
+        clear_requested_ = true;
+        return {{"cleared", true}};
+    }
+    throw std::invalid_argument("Unsupported message type");
+}
+
+}
