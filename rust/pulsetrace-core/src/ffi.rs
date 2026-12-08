@@ -5,6 +5,25 @@
 use crate::{keyboard, mouse, packet};
 use std::slice;
 
+#[cfg(all(windows, feature = "native-windows"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_ndis_set_gate(
+    model: *mut crate::models::Model,
+    callback: crate::ndis_native::GateCallback,
+    context: *mut std::ffi::c_void,
+) {
+    // SAFETY: the native constructor exclusively owns this capture model and
+    // registers a noexcept gate whose context survives the capture destructor.
+    if let Some(crate::models::Model::Ndis(capture)) = unsafe { model.as_mut() } {
+        capture.set_gate(callback, context as usize);
+    }
+}
+#[cfg(all(windows, feature = "native-windows"))]
+#[unsafe(no_mangle)]
+extern "C" fn pt_capture_clock() -> i64 {
+    crate::ndis_native::clock()
+}
+
 #[unsafe(no_mangle)]
 unsafe extern "C" fn pt_input_pause(model: *mut crate::models::Model, clear: bool) {
     // SAFETY: the core lends its exclusively locked snapshot model for this call.

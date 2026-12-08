@@ -19,6 +19,12 @@ IP Helper/clock/COM calls are redirected to deterministic synthetic fixtures and
 the NDIS capture object is a stub. The original counter, route, event, selection
 and status logic stays independent from the Rust model.
 
+NDIS capture was frozen from `0c97ff3`. Its event filters, counter bins, archive
+merge, quality and rate logic remain independent. The replay adds a synthetic
+event/metadata entry point and redirects clock/control calls; it never starts a
+real ETW session. The separate native lifecycle test creates only provider-free
+fixture sessions and checks exited-owner cleanup and live/nonmatching retention.
+
 Keep them independent from the Rust implementation. The differential replay
 covers capacity limits, reset/removal/copy behavior, invalid input, clock and
 retention boundaries, minute rollups, truncated link/IP headers and every packet

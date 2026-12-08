@@ -23,6 +23,9 @@ mod models;
 mod monthly;
 pub mod mouse;
 mod native_files;
+mod ndis_data;
+#[cfg(all(windows, feature = "native-windows"))]
+mod ndis_native;
 mod network_model;
 #[cfg(all(windows, feature = "native-windows"))]
 mod network_native;

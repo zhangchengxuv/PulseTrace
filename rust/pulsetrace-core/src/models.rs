@@ -455,6 +455,9 @@ impl Music {
 }
 
 pub enum Model {
+    NdisData(Box<crate::ndis_data::Data>),
+    #[cfg(all(windows, feature = "native-windows"))]
+    Ndis(Box<crate::ndis_native::Capture>),
     Network(crate::network_model::Network),
     CoreView,
     Input(crate::input_snapshot::Snapshot),
@@ -476,6 +479,9 @@ pub enum Model {
 impl Model {
     pub fn new(kind: u32) -> Option<Self> {
         match kind {
+            16 => Some(Self::NdisData(Box::default())),
+            #[cfg(all(windows, feature = "native-windows"))]
+            17 => Some(Self::Ndis(Box::new(crate::ndis_native::Capture::new()))),
             15 => Some(Self::Network(crate::network_model::Network::default())),
             14 => Some(Self::CoreView),
             13 => Some(Self::Input(crate::input_snapshot::Snapshot::default())),
@@ -498,6 +504,9 @@ impl Model {
     }
     pub fn call(&mut self, operation: &str, p: &Value) -> Answer {
         match self {
+            Self::NdisData(v) => v.call(operation, p),
+            #[cfg(all(windows, feature = "native-windows"))]
+            Self::Ndis(v) => v.call(operation, p),
             Self::Network(v) => v.call(operation, p),
             Self::CoreView => crate::core_view::call(operation, p),
             Self::Input(v) => v.call(operation, p),
@@ -526,6 +535,9 @@ impl Model {
     }
     pub fn duplicate(&self) -> Option<Self> {
         Some(match self {
+            Self::NdisData(v) => Self::NdisData(v.clone()),
+            #[cfg(all(windows, feature = "native-windows"))]
+            Self::Ndis(_) => return None,
             Self::Network(v) => Self::Network(v.clone()),
             Self::CoreView => Self::CoreView,
             Self::Input(v) => Self::Input(v.clone()),
