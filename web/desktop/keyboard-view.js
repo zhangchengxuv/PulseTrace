@@ -48,7 +48,7 @@ function renderKeyboard(c){
  const scale=select('keyboard.scale',scaleOptions,value=>tr('keyboard.'+value));
  const layout=select('keyboard.layout',layoutOptions,value=>tr('keyboard.'+value));
  chooser.value=heatmapName;
- scale.value=PulseDate.preference(keyboardScalePreference,'linear',scaleOptions);
+ scale.value=PulseDate.preference(keyboardScalePreference,'log',scaleOptions);
  layout.value=PulseDate.preference(keyboardLayoutPreference,'ansi',layoutOptions);
  const legend=el('div',{class:'heat-legend arctic-legend',tabindex:'0'});
  const fit=()=>{
