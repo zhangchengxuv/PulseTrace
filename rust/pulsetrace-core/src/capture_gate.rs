@@ -5,22 +5,29 @@ use std::sync::{
     atomic::{AtomicI64, Ordering},
 };
 pub(crate) trait Mirror: Send + Sync {
+    fn load(&self, index: usize) -> i64;
     fn store(&self, index: usize, value: i64);
+    fn compare(&self, index: usize, expected: i64, value: i64) -> Result<i64, i64>;
 }
 pub struct Window {
     values: [AtomicI64; 2],
+    external: Option<Arc<dyn Mirror>>,
     mirrors: Mutex<Vec<Weak<dyn Mirror>>>,
 }
 impl Default for Window {
     fn default() -> Self {
         Self {
             values: [AtomicI64::new(0), AtomicI64::new(0)],
+            external: None,
             mirrors: Mutex::new(Vec::new()),
         }
     }
 }
 impl Window {
     pub fn load(&self, index: usize) -> i64 {
+        if let Some(external) = &self.external {
+            return external.load(index);
+        }
         self.values
             .get(index)
             .map_or(0, |v| v.load(Ordering::SeqCst))
@@ -30,7 +37,11 @@ impl Window {
             return;
         };
         let mut mirrors = self.mirrors.lock().unwrap_or_else(|e| e.into_inner());
-        slot.store(value, Ordering::SeqCst);
+        if let Some(external) = &self.external {
+            external.store(index, value);
+        } else {
+            slot.store(value, Ordering::SeqCst);
+        }
         mirrors.retain(|mirror| {
             if let Some(mirror) = mirror.upgrade() {
                 mirror.store(index, value);
@@ -45,7 +56,12 @@ impl Window {
             return false;
         };
         let mut mirrors = self.mirrors.lock().unwrap_or_else(|e| e.into_inner());
-        match slot.compare_exchange(*expected, value, Ordering::SeqCst, Ordering::SeqCst) {
+        let result = if let Some(external) = &self.external {
+            external.compare(index, *expected, value)
+        } else {
+            slot.compare_exchange(*expected, value, Ordering::SeqCst, Ordering::SeqCst)
+        };
+        match result {
             Ok(_) => {
                 mirrors.retain(|mirror| {
                     if let Some(mirror) = mirror.upgrade() {
@@ -65,7 +81,7 @@ impl Window {
     }
     // A mirror is installed only after an authenticated collector connection. Its
     // initialization and every subsequent mutation share this same ordering lock.
-    #[allow(dead_code)] // Connected when the collector mapping is added next.
+    #[cfg(any(test, all(windows, feature = "native-windows")))]
     pub(crate) fn attach(&self, mirror: &Arc<dyn Mirror>) {
         let mut mirrors = self.mirrors.lock().unwrap_or_else(|e| e.into_inner());
         mirrors.retain(|m| m.strong_count() != 0);
@@ -74,14 +90,27 @@ impl Window {
         }
         mirrors.push(Arc::downgrade(mirror));
     }
+    #[cfg(any(test, all(windows, feature = "native-windows")))]
+    pub(crate) fn mapped(external: Arc<dyn Mirror>) -> Self {
+        Self {
+            external: Some(external),
+            ..Self::default()
+        }
+    }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
     struct Copy([AtomicI64; 2]);
     impl Mirror for Copy {
+        fn load(&self, index: usize) -> i64 {
+            self.0[index].load(Ordering::SeqCst)
+        }
         fn store(&self, index: usize, value: i64) {
             self.0[index].store(value, Ordering::SeqCst);
+        }
+        fn compare(&self, index: usize, expected: i64, value: i64) -> Result<i64, i64> {
+            self.0[index].compare_exchange(expected, value, Ordering::SeqCst, Ordering::SeqCst)
         }
     }
     #[test]
@@ -119,5 +148,11 @@ mod tests {
         let mut expected = -1;
         assert!(!gate.compare(1, &mut expected, 0));
         assert_eq!(expected, gate.load(1));
+        let shared = Window::mapped(erased);
+        shared.store(1, 77);
+        assert_eq!(shared.load(1), 77);
+        let mut expected = 77;
+        assert!(shared.compare(1, &mut expected, 88));
+        assert_eq!(mirror.0[1].load(Ordering::SeqCst), 88);
     }
 }

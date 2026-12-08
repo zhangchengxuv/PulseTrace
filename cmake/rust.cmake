@@ -44,23 +44,32 @@ endif()
 set(_rust_profile_arg "$<IF:$<CONFIG:Debug>,dev,release>")
 set(_rust_dir "${CMAKE_BINARY_DIR}/cargo")
 set(_rust_library "${_rust_dir}/${PULSETRACE_RUST_TARGET}/${_rust_profile}/${_rust_name}")
+set(_rust_outputs "${_rust_library}")
+set(_rust_collector_commands)
+if(WIN32 AND PULSETRACE_BUILD_DESKTOP)
+  set(_rust_collector "${_rust_dir}/${PULSETRACE_RUST_TARGET}/${_rust_profile}/PulseTraceCollector.exe")
+  list(APPEND _rust_outputs "${_rust_collector}" "${CMAKE_BINARY_DIR}/PulseTraceCollector.exe")
+  list(APPEND _rust_collector_commands COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "${_rust_collector}" "${CMAKE_BINARY_DIR}/PulseTraceCollector.exe")
+endif()
 file(GLOB_RECURSE _rust_sources CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/rust/*.rs" "${CMAKE_SOURCE_DIR}/rust/*.sql")
-add_custom_command(OUTPUT "${_rust_library}"
+add_custom_command(OUTPUT ${_rust_outputs}
   COMMAND ${CMAKE_COMMAND} -E env ${PULSETRACE_RUST_ENV}
     "${PULSETRACE_CARGO}" build --locked --offline --manifest-path "${CMAKE_SOURCE_DIR}/Cargo.toml"
     --package pulsetrace-core ${_rust_features} --target "${PULSETRACE_RUST_TARGET}"
     --target-dir "${_rust_dir}" --profile "${_rust_profile_arg}"
+  ${_rust_collector_commands}
   DEPENDS ${_rust_sources} ${_rust_native_sources} "${CMAKE_SOURCE_DIR}/Cargo.toml"
     "${CMAKE_SOURCE_DIR}/Cargo.lock" "${CMAKE_SOURCE_DIR}/rust/pulsetrace-core/Cargo.toml"
     "${CMAKE_SOURCE_DIR}/rust-toolchain.toml" "${CMAKE_SOURCE_DIR}/.cargo/config.toml"
   WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
   VERBATIM)
-add_custom_target(pulsetrace_rust_build DEPENDS "${_rust_library}")
+add_custom_target(pulsetrace_rust_build DEPENDS ${_rust_outputs})
 add_library(pulsetrace_rust INTERFACE)
 add_dependencies(pulsetrace_rust pulsetrace_rust_build)
 target_link_libraries(pulsetrace_rust INTERFACE "${_rust_library}")
 if(WIN32)
-  target_link_libraries(pulsetrace_rust INTERFACE advapi32 bcrypt crypt32 winhttp iphlpapi ole32 oleaut32 runtimeobject kernel32 ntdll userenv ws2_32 dbghelp tdh)
+  target_link_libraries(pulsetrace_rust INTERFACE advapi32 bcrypt crypt32 winhttp iphlpapi ole32 oleaut32 runtimeobject kernel32 ntdll userenv ws2_32 dbghelp tdh shell32)
 else()
   find_package(Threads REQUIRED)
   target_link_libraries(pulsetrace_rust INTERFACE Threads::Threads ${CMAKE_DL_LIBS} m)
@@ -70,6 +79,13 @@ else()
 endif()
 
 if(BUILD_TESTING)
+  if(WIN32 AND PULSETRACE_BUILD_DESKTOP)
+    add_test(NAME rust_collector_standalone_runtime
+      COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
+        "${CMAKE_SOURCE_DIR}/tools/test-collector-binary.ps1"
+        -Executable "${CMAKE_BINARY_DIR}/PulseTraceCollector.exe")
+    set_tests_properties(rust_collector_standalone_runtime PROPERTIES TIMEOUT 15)
+  endif()
   add_test(NAME rust_core_unit_tests
     COMMAND ${CMAKE_COMMAND} -E env ${PULSETRACE_RUST_ENV}
       "${PULSETRACE_CARGO}" test --locked --offline --manifest-path "${CMAKE_SOURCE_DIR}/Cargo.toml"

@@ -8,13 +8,13 @@
 
 网速在 Dashboard 和 Network 页面显示。任务栏网速组件已移除，关闭到托盘和后台监测仍可正常使用。
 
-新安装默认 D:\Program Files (x86)\PulseTrace，data 固定在安装目录内。D 不可用会给出替代位置；权限不足会提前提示，用户可明确提升安装器或改选可写目录。普通运行不需要管理员权限，不修改整个 Program Files 的 ACL。
+新安装默认 D:\Program Files (x86)\PulseTrace，data 固定在安装目录内。D 不可用会给出替代位置。安装时一次授权独立后台网络采集组件，主界面保持普通权限；显式选择当前用户安装则不包含该组件，协议／进程采集可能受 Windows 权限限制。不修改整个 Program Files 的 ACL。组件说明见 `docs/network-collector.md`。
 
 升级保留原安装位置和设置。旧版独立数据目录通过安装器安全迁移，一致性备份、原目录保留；目标已有数据时不会覆盖或合并。普通卸载保留 data，重新安装会继续读取历史。
 
 日期选择先编辑草稿，确认后查询；分钟精度、本地时间与 UTC 转换。仅保存聚合统计，不记录输入内容或鼠标轨迹，敏感操作前请暂停。
 
-设置按常规、监测、校园网、云备份、数据、更新及关于分类，提供 Deep Ocean、Pearl Mist 和跟随系统主题。使用统计分开显示前台停留与有效活跃，默认空闲阈值 120 秒，可排除应用、调整保留期及导出 CSV。阅读或视频可能被判断为空闲，不记录窗口标题、文档或 URL。网络排行界面已移除，旧历史和高级来源配置保留。键位排名默认收起，展开状态随刷新保留。
+设置按常规、监测、校园网、云备份、数据、更新及关于分类，提供 Deep Ocean、Pearl Mist 和跟随系统主题。使用统计分开显示前台停留与有效活跃，默认空闲阈值 120 秒，可排除应用、调整保留期及导出 CSV。阅读或视频可能被判断为空闲，不记录窗口标题、文档或 URL。网络页显示各软件上传／下载排行，来源需显式启用，同 EXE 多进程合并。键位排名默认收起，展开状态随刷新保留；热力图默认对数，保留已保存的线性偏好。
 
 v0.7.0 新增默认关闭的坚果云 WebDAV 加密备份。使用第三方应用密码与独立恢复口令；从云端下载校验、明确确认后，于下次启动且数据库未打开时恢复。详见云备份文档 `docs/cloud-backup.md`。
 
@@ -38,7 +38,7 @@ Upgrades keep the existing location and preferences. The installer can copy lega
 
 The calendar edits a draft and commits on confirmation, with minute precision and local/UTC conversion. Only aggregate statistics are saved. Input text and mouse trails are not recorded; pause before sensitive activity.
 
-Settings has General, Monitoring, Campus, Cloud backup, Data, Updates and About categories, with Deep Ocean, Pearl Mist and System themes. App Usage separates foreground dwell from input-idle activity (120 seconds by default), with exclusions, retention and CSV export. Reading or video may appear idle. No titles, documents or URLs are recorded. Network ranking UI is removed while historical data and advanced source settings remain. Keyboard rankings collapse by default and preserve their state.
+Settings has General, Monitoring, Campus, Cloud backup, Data, Updates and About categories, with Deep Ocean, Pearl Mist and System themes. App Usage separates foreground dwell from input-idle activity (120 seconds by default), with exclusions, retention and CSV export. Reading or video may appear idle. No titles, documents or URLs are recorded. Network shows software upload/download rankings with explicitly enabled sources; processes sharing an EXE are combined. Installation authorizes a separate network collector once while the main window keeps normal user permissions. Current-user installation omits the component and Windows may deny protocol/process capture. Keyboard rankings collapse by default and preserve their state; the heatmap defaults to logarithmic while preserving a saved linear preference.
 
 v0.7.0 adds opt-in encrypted Jianguoyun WebDAV backup using a third-party app password and a separate recovery passphrase. Restore verifies first, requires confirmation, and runs before opening SQLite on the next startup. See `docs/cloud-backup.md`.
 

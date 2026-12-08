@@ -36,8 +36,8 @@ struct Fixture {
 struct Release { void operator()(IUnknown *object)const noexcept{object->Release();} };
 void validate_task(const std::filesystem::path &exe,const std::filesystem::path &data) {
     const auto xml=startup_task_xml(current_user_sid(),exe,data);
-    check(xml.find(L"HighestAvailable")!=std::wstring::npos&&xml.find(L"<LogonTrigger>")!=std::wstring::npos&&
-          xml.find(L"&amp;")!=std::wstring::npos,"elevated sign-in definition and XML path escaping");
+    check(xml.find(L"LeastPrivilege")!=std::wstring::npos&&xml.find(L"<LogonTrigger>")!=std::wstring::npos&&
+          xml.find(L"&amp;")!=std::wstring::npos,"ordinary sign-in definition and XML path escaping");
     ITaskService *service_ptr{};
     const auto service_hr=CoCreateInstance(CLSID_TaskScheduler,nullptr,CLSCTX_INPROC_SERVER,IID_ITaskService,
                                           reinterpret_cast<void **>(&service_ptr));
@@ -54,9 +54,9 @@ void validate_task(const std::filesystem::path &exe,const std::filesystem::path 
     const auto principal_hr=definition->get_Principal(&principal_ptr);
     std::unique_ptr<IPrincipal,Release> principal(principal_ptr);
     TASK_RUNLEVEL_TYPE level{};TASK_LOGON_TYPE logon{};
-    check(SUCCEEDED(principal_hr)&&principal&&SUCCEEDED(principal->get_RunLevel(&level))&&level==TASK_RUNLEVEL_HIGHEST&&
+    check(SUCCEEDED(principal_hr)&&principal&&SUCCEEDED(principal->get_RunLevel(&level))&&level==TASK_RUNLEVEL_LUA&&
           SUCCEEDED(principal->get_LogonType(&logon))&&logon==TASK_LOGON_INTERACTIVE_TOKEN,
-          "scheduler resolved highest available and interactive token without registering a task");
+          "scheduler resolved least privilege and interactive token without registering a task");
     check(read_startup_task().available,"installed task status can be queried even when the app has no task");
     ITaskFolder *folder_ptr{};
     const std::unique_ptr<wchar_t,decltype(&SysFreeString)> root(SysAllocString(L"\\"),SysFreeString);

@@ -1,5 +1,15 @@
-#[cfg(feature = "sqlite")]
 fn main() {
+    if std::env::var_os("CARGO_FEATURE_NATIVE_WINDOWS").is_some()
+        && std::env::var("TARGET").is_ok_and(|t| t.ends_with("windows-gnullvm"))
+    {
+        // Standalone installed binary must not inherit Cargo's test-time DLL PATH.
+        println!("cargo:rustc-link-arg-bin=PulseTraceCollector=-static");
+    }
+    #[cfg(feature = "sqlite")]
+    sqlite();
+}
+#[cfg(feature = "sqlite")]
+fn sqlite() {
     use std::{env, path::PathBuf};
     let root =
         PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("manifest directory")).join("../..");
@@ -34,5 +44,3 @@ fn main() {
         .compile("pulsetrace_sqlite");
     println!("cargo:rerun-if-changed={}", source.display());
 }
-#[cfg(not(feature = "sqlite"))]
-fn main() {}

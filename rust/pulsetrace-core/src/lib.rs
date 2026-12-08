@@ -9,6 +9,20 @@ mod cloud_archive;
 mod cloud_crypto;
 #[cfg(all(windows, feature = "sqlite"))]
 mod cloud_service;
+#[cfg(all(windows, feature = "native-windows"))]
+pub mod collector;
+#[cfg(all(windows, feature = "native-windows"))]
+mod collector_client;
+#[cfg(all(windows, feature = "native-windows"))]
+mod collector_install;
+#[cfg(all(windows, feature = "native-windows"))]
+mod collector_io;
+#[cfg(all(windows, feature = "native-windows"))]
+mod collector_mapping;
+#[cfg(all(windows, feature = "native-windows"))]
+mod collector_protocol;
+#[cfg(all(windows, feature = "native-windows"))]
+mod collector_security;
 #[cfg(all(windows, feature = "sqlite"))]
 mod core_logic;
 mod core_view;

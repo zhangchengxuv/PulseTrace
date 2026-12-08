@@ -1,6 +1,8 @@
 //! Manifest-validated ETW process traffic. Process handles are resolved only
 //! when draining; creation/exit times constrain attribution across PID reuse.
 use crate::{
+    capture_gate::Window,
+    collector_security::{Identity, process_identity},
     models::Answer,
     ndis_native::clock,
     process_data::{self, Data, Event, Pending},
@@ -14,7 +16,7 @@ use std::{
     ptr, slice,
     sync::{
         Arc, Mutex, MutexGuard,
-        atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering},
+        atomic::{AtomicBool, AtomicU32, Ordering},
     },
     thread::{self, JoinHandle},
 };
@@ -53,8 +55,7 @@ struct Shared {
     data: Mutex<Data>,
     schemas: Mutex<BTreeMap<u32, bool>>,
     accepting: AtomicBool,
-    gate_open: AtomicBool,
-    gate_start: AtomicI64,
+    window: Arc<Window>,
     process_code: AtomicU32,
 }
 impl Shared {
@@ -146,8 +147,8 @@ unsafe extern "system" fn callback(record: *mut EVENT_RECORD) {
         return;
     };
     let accepting = shared.accepting.load(Ordering::SeqCst);
-    let gate = shared.gate_open.load(Ordering::SeqCst);
-    let gate_start = shared.gate_start.load(Ordering::SeqCst);
+    let gate = shared.window.load(1) == 1;
+    let gate_start = shared.window.load(0);
     if !accepting
         || !gate
         || record.EventHeader.TimeStamp < gate_start
@@ -186,6 +187,7 @@ struct Process {
     handle: HANDLE,
     birth: u64,
     id: Value,
+    owner: Option<Identity>,
 }
 impl Drop for Process {
     fn drop(&mut self) {
@@ -224,6 +226,7 @@ pub struct Capture {
     lost: u32,
     buffers_lost: u32,
     requested: bool,
+    policy: Option<Identity>,
 }
 impl Capture {
     pub fn new() -> Self {
@@ -232,8 +235,7 @@ impl Capture {
                 data: Mutex::new(Data::default()),
                 schemas: Mutex::new(BTreeMap::new()),
                 accepting: AtomicBool::new(false),
-                gate_open: AtomicBool::new(false),
-                gate_start: AtomicI64::new(0),
+                window: Arc::new(Window::default()),
                 process_code: AtomicU32::new(0),
             }),
             buffer: Box::default(),
@@ -246,10 +248,22 @@ impl Capture {
             lost: 0,
             buffers_lost: 0,
             requested: false,
+            policy: None,
         }
     }
     pub fn gate_target(&self) -> *const c_void {
         Arc::as_ptr(&self.shared).cast()
+    }
+    pub(crate) fn for_identity(identity: Identity, window: Arc<Window>) -> Self {
+        let mut capture = Self::new();
+        capture.policy = Some(identity);
+        if let Some(shared) = Arc::get_mut(&mut capture.shared) {
+            shared.window = window;
+        }
+        capture
+    }
+    pub(crate) fn window(&self) -> Arc<Window> {
+        self.shared.window.clone()
     }
     fn stop(&mut self) {
         self.shared.accepting.store(false, Ordering::SeqCst);
@@ -365,7 +379,7 @@ impl Capture {
         }
         self.shared.accepting.store(true, Ordering::SeqCst);
     }
-    fn resolve(&mut self, pid: u32, event: &Pending) -> Value {
+    fn resolve(&mut self, pid: u32, event: &Pending) -> Option<Value> {
         if self.processes.len() > 4096 {
             self.processes.clear();
         }
@@ -382,11 +396,15 @@ impl Capture {
                 handle,
                 birth: 0,
                 id: unknown(),
+                owner: None,
             };
             if let Some((birth, _)) = times(handle)
                 && !versions.iter().any(|p| p.birth == birth)
             {
                 owned.birth = birth;
+                if self.policy.is_some() {
+                    owned.owner = process_identity(handle).ok();
+                }
                 let mut path = vec![0u16; 32768];
                 let mut length = path.len() as u32;
                 // SAFETY: owned process stays open and output buffer matches given capacity.
@@ -421,10 +439,17 @@ impl Capture {
                 && process.birth <= event.first
                 && (exit == 0 || exit >= event.last)
             {
-                return process.id.clone();
+                if self
+                    .policy
+                    .as_ref()
+                    .is_some_and(|policy| process.owner.as_ref() != Some(policy))
+                {
+                    return None;
+                }
+                return Some(process.id.clone());
             }
         }
-        unknown()
+        self.policy.is_none().then(unknown)
     }
     fn drain(&mut self) -> Value {
         if self.session.Value != 0 {
@@ -454,7 +479,9 @@ impl Capture {
         // change which observations receive the overflow bucket.
         let mut rows = Vec::with_capacity(pending.len());
         for ((minute, pid, family, up), value) in pending {
-            let id = self.resolve(pid, &value);
+            let Some(id) = self.resolve(pid, &value) else {
+                continue;
+            };
             let quality =
                 if self.lost != 0 || self.buffers_lost != 0 || rejected != 0 || overflow != 0 {
                     16
@@ -463,11 +490,22 @@ impl Capture {
                 } | if id["key"] == "unknown" { 8 } else { 0 };
             rows.push(json!({"minute":minute,"source":"windows_etw","kind":"app","key":id["key"],"name":id["name"],"path":id["path"],"attribution":id["attribution"],"family":family,"upload":if up{value.bytes}else{0},"download":if up{0}else{value.bytes},"quality":quality}));
         }
-        let status = json!({"state":if self.shared.accepting.load(Ordering::SeqCst){"observing"}else if !self.requested{"disabled"}else if self.start_code==5||self.enable_code==5{"permission_denied"}else{"unavailable"},"source":"windows_etw","basis":"etw_reported_size","start_status":self.start_code,"enable_status":self.enable_code,"process_status":self.shared.process_code.load(Ordering::SeqCst),"events_lost":self.lost,"buffers_lost":self.buffers_lost,"rejected_events":rejected,"queue_overflow":overflow,"reference_validated":false,"interface_binding":false});
+        let status = self.view_status(rejected, overflow);
         json!({"status":status,"rows":rows})
+    }
+    fn view_status(&self, rejected: u64, overflow: u64) -> Value {
+        let mut status = json!({"state":if self.shared.accepting.load(Ordering::SeqCst){"observing"}else if !self.requested{"disabled"}else if self.start_code==5||self.enable_code==5{"permission_denied"}else{"unavailable"},"source":"windows_etw","basis":"etw_reported_size","start_status":self.start_code,"enable_status":self.enable_code,"process_status":self.shared.process_code.load(Ordering::SeqCst),"events_lost":self.lost,"buffers_lost":self.buffers_lost,"rejected_events":rejected,"queue_overflow":overflow,"reference_validated":false,"interface_binding":false});
+        if self.policy.is_some() {
+            status["scope"] = json!("current_user_session");
+        }
+        status
     }
     pub fn call(&mut self, op: &str, p: &Value) -> Answer {
         match op {
+            "status" => {
+                let data = self.shared.data();
+                Ok(self.view_status(data.rejected, data.overflow))
+            }
             "configure" => {
                 let enabled = p["enabled"].as_bool().unwrap_or(false);
                 if enabled != self.requested {
@@ -496,10 +534,10 @@ pub unsafe fn gate(target: *const c_void, enabled: bool) {
     let Some(shared) = (unsafe { (target as *const Shared).as_ref() }) else {
         return;
     };
-    if enabled && !shared.gate_open.load(Ordering::SeqCst) {
-        shared.gate_start.store(clock(), Ordering::SeqCst);
+    if enabled && shared.window.load(1) != 1 {
+        shared.window.store(0, clock());
     }
-    shared.gate_open.store(enabled, Ordering::SeqCst);
+    shared.window.store(1, i64::from(enabled));
 }
 
 #[cfg(test)]
@@ -613,8 +651,39 @@ mod tests {
                     last: 2
                 }
             ),
-            unknown()
+            Some(unknown())
         );
         assert!(capture.drain()["rows"].as_array().unwrap().is_empty());
+    }
+    #[test]
+    fn collector_identity_scope_uses_verified_process_handle() {
+        let identity = crate::collector_security::current_identity().unwrap();
+        // SAFETY: read our PID without opening another user's process.
+        let pid = unsafe { GetCurrentProcessId() };
+        let time = clock() as u64;
+        let event = Pending {
+            bytes: 1,
+            first: time,
+            last: time,
+        };
+        let mut own = Capture::for_identity(identity.clone(), Arc::new(Window::default()));
+        assert!(
+            own.resolve(pid, &event).unwrap()["key"]
+                .as_str()
+                .unwrap()
+                .starts_with("exe:")
+        );
+        let mut other_session = identity.clone();
+        other_session.session = identity.session.wrapping_add(1);
+        let mut denied = Capture::for_identity(other_session, Arc::new(Window::default()));
+        assert!(denied.resolve(pid, &event).is_none());
+        let mut other_sid = identity;
+        other_sid.sid = "S-1-0-0".into();
+        let mut denied = Capture::for_identity(other_sid, Arc::new(Window::default()));
+        assert!(denied.resolve(pid, &event).is_none());
+        assert!(
+            own.resolve(0, &event).is_none(),
+            "unverified process ownership cannot cross collector boundary"
+        );
     }
 }

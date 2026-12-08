@@ -100,7 +100,7 @@ pub fn owner(name: &str) -> u32 {
     }
     pid.parse::<u32>().unwrap_or(0)
 }
-fn merge(mut record: Value, old: &Value) -> Value {
+pub(crate) fn merge(mut record: Value, old: &Value) -> Value {
     for k in ["events_lost", "buffers_lost"] {
         record[k] = json!(
             record[k]

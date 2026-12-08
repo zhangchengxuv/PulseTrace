@@ -146,6 +146,20 @@ class TaskAccess {
                                         principal,{},TASK_LOGON_INTERACTIVE_TOKEN,{},out);
         });
     }
+    void lower_privilege(const std::filesystem::path &exe){
+        if(!owns(exe))return;
+        const auto was_enabled=status().enabled;
+        auto definition=task_object<ITaskDefinition>([&](auto **out){return existing_->get_Definition(out);});
+        auto principal=task_object<IPrincipal>([&](auto **out){return definition->get_Principal(out);});
+        TASK_RUNLEVEL_TYPE level{};task_check(principal->get_RunLevel(&level));
+        if(level==TASK_RUNLEVEL_LUA)return;
+        task_check(principal->put_RunLevel(TASK_RUNLEVEL_LUA));
+        BStr user(sid_);VARIANT account{};account.vt=VT_BSTR;account.bstrVal=user;
+        existing_=task_object<IRegisteredTask>([&](auto **out){
+            return folder_->RegisterTaskDefinition(name_,definition.get(),TASK_UPDATE,account,{},TASK_LOGON_INTERACTIVE_TOKEN,{},out);
+        });
+        task_check(existing_->put_Enabled(was_enabled?VARIANT_TRUE:VARIANT_FALSE));
+    }
   private:
     std::wstring sid_;
     BStr name_;
@@ -202,7 +216,7 @@ std::wstring startup_task_xml(const std::wstring &sid,const std::filesystem::pat
     return L"<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">"
            L"<Triggers><LogonTrigger><Enabled>true</Enabled><UserId>"+user+L"</UserId></LogonTrigger></Triggers>"
            L"<Principals><Principal id=\"PulseTraceUser\"><UserId>"+user+L"</UserId>"
-           L"<LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>"
+           L"<LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>"
            L"<Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>"
            L"<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>"
            L"<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT0S</ExecutionTimeLimit></Settings>"
@@ -233,6 +247,15 @@ void remove_startup_task_for_installation(const std::wstring &sid,const std::fil
         TaskAccess task(sid);
         if(task.owns(exe))task.remove();
     }catch(const std::system_error &e){
+        if(e.code().value()!=HRESULT_FROM_WIN32(ERROR_SERVICE_NOT_ACTIVE)&&
+           e.code().value()!=HRESULT_FROM_WIN32(ERROR_SERVICE_DISABLED)&&
+           e.code().value()!=HRESULT_FROM_WIN32(RPC_S_SERVER_UNAVAILABLE)&&
+           e.code().value()!=SCHED_E_SERVICE_NOT_RUNNING)throw;
+    }
+}
+void lower_startup_task_for_installation(const std::wstring &sid,const std::filesystem::path &exe){
+    try{TaskAccess(sid).lower_privilege(exe);}
+    catch(const std::system_error &e){
         if(e.code().value()!=HRESULT_FROM_WIN32(ERROR_SERVICE_NOT_ACTIVE)&&
            e.code().value()!=HRESULT_FROM_WIN32(ERROR_SERVICE_DISABLED)&&
            e.code().value()!=HRESULT_FROM_WIN32(RPC_S_SERVER_UNAVAILABLE)&&

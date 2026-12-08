@@ -5,6 +5,9 @@
 #ifndef SetupAppId
  #define SetupAppId "{{A9F4B181-98CE-426B-AE31-7112540CB549}"
 #endif
+#ifndef CollectorId
+ #define CollectorId "a9f4b18198ce426bae317112540cb549"
+#endif
 [Setup]
 AppId={#SetupAppId}
 AppName=PulseTrace
@@ -14,7 +17,7 @@ AppPublisher=PulseTrace Project
 AppPublisherURL=https://github.com/zhangchengxuv/PulseTrace
 DefaultDirName={code:DefaultInstallPath}
 DefaultGroupName={param:GROUP|PulseTrace}
-PrivilegesRequired=lowest
+PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog commandline
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -89,15 +92,23 @@ english.uninstallerror=Fully exit PulseTrace from its tray menu and retry. Histo
 chinesesimp.uninstallerror=请从托盘完全退出 PulseTrace 后重试。历史数据未删除。
 english.readydata=Data is stored at: %1. Uninstall keeps history by default.
 chinesesimp.readydata=数据保存在：%1。卸载默认保留历史。
+english.collectorerror=Could not install, stop or remove the network collector. Retry with administrator installation. The main window runs with normal user permissions.
+chinesesimp.collectorerror=无法安装、停止或移除网络采集组件。请使用管理员安装重试；主界面仍以普通用户权限运行。
+english.collectorready=Network collection: authorize a background component once during installation. The main window runs with normal user permissions.
+chinesesimp.collectorready=网络采集：安装时一次授权后台组件，主界面保持普通用户权限。
+english.collectorlimited=Current-user installation omits the background component. Windows may deny protocol and per-process network collection.
+chinesesimp.collectorlimited=当前用户安装不包含后台组件，Windows 可能拒绝协议和进程流量采集。
 [Tasks]
 Name: desktopicon; Description: "{cm:desktop}"; Flags: unchecked
 Name: portableimport; Description: "{cm:importtask}"; Flags: unchecked
 [Files]
+Source: "{#StageDir}\PulseTraceCollector.exe"; DestDir: "{commonpf64}\PulseTrace Collector\{#CollectorId}"; Flags: ignoreversion; Check: IsAdminInstallMode
 Source: "{#StageDir}\PulseTrace.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\PulseTraceMaintenance.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\WebView2Loader.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\web\desktop\*"; DestDir: "{app}\web\desktop"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs
+Source: "{#StageDir}\docs\*"; DestDir: "{app}\docs"; Flags: ignoreversion recursesubdirs
 Source: "{#StageDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
@@ -123,6 +134,22 @@ var ImportPage: TInputQueryWizardPage;
 
 function Quote(const S: String): String;
 begin Result := '"' + S + '"'; end;
+
+function CollectorExecutable: String;
+begin Result := ExpandConstant('{commonpf64}\PulseTrace Collector\{#CollectorId}\PulseTraceCollector.exe'); end;
+
+function CollectorCommand(const Operation, Owner: String): Boolean;
+var ExitCode: Integer;
+begin
+ Result := Exec(CollectorExecutable, Operation + ' {#CollectorId} ' + Quote(Owner), '', SW_HIDE, ewWaitUntilTerminated, ExitCode) and (ExitCode = 0);
+end;
+
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo, MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+begin
+ Result := MemoDirInfo + NewLine + MemoTasksInfo + NewLine + NewLine;
+ if IsAdminInstallMode then Result := Result + CustomMessage('collectorready')
+ else Result := Result + CustomMessage('collectorlimited');
+end;
 
 function HasOption(Name: String): Boolean;
 var I: Integer;
@@ -247,6 +274,7 @@ begin
   OriginalSID := Trim(String(SIDBytes));
   Owner := GetIniString('PulseTrace', 'OwnerSID', '', AddBackslash(PreparedApp)+'installed.ini');
   if (Owner <> '') and (Owner <> OriginalSID) then begin Result := CustomMessage('identityerror'); Exit; end;
+  if (GetIniString('PulseTrace', 'CollectorId', '', AddBackslash(PreparedApp)+'installed.ini') <> '') and not IsAdminInstallMode then begin Result := CustomMessage('collectorerror'); Exit; end;
   if FileExists(AddBackslash(PreparedApp)+'PulseTrace.exe') then begin
     if not Maintain('--close ' + Quote(AddBackslash(PreparedApp)+'PulseTrace.exe')) then begin Result := CustomMessage('closeerror'); Exit; end;
     if not Maintain('--permissions ' + Quote(PreparedApp) + ' ' + Quote(OriginalSID) + ' unlock') then begin Result := CustomMessage('permissionerror'); Exit; end;
@@ -271,6 +299,8 @@ begin
     BackupPath := AddBackslash(DataPath)+'backups\upgrade-'+GetDateTimeString('yyyymmdd-hhnnss-zzz','-',':');
     if not Maintain('--backup ' + Quote(DataPath) + ' ' + Quote(BackupPath)) then begin Result := CustomMessage('backuperror'); Exit; end;
   end;
+  if IsAdminInstallMode and FileExists(CollectorExecutable) then
+    if not CollectorCommand('--stop', OriginalSID) then begin Result := CustomMessage('collectorerror'); Exit; end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -287,6 +317,13 @@ begin
   if not Maintain('--permissions ' + Quote(PreparedApp) + ' ' + Quote(OriginalSID) + ' seal') then RaiseException(CustomMessage('permissionerror'));
   if not Maintain('--existing-autostart ' + Quote(PreparedApp) + ' ' + Quote(OriginalSID) + ' migrate') then RaiseException(CustomMessage('identityerror'));
   PermissionsUnlocked := False; UnlockedApp := '';
+  if IsAdminInstallMode then begin
+    if not CollectorCommand('--install', OriginalSID) then begin
+      CollectorCommand('--remove', OriginalSID);
+      RaiseException(CustomMessage('collectorerror'));
+    end;
+    SetIniString('PulseTrace','CollectorId','{#CollectorId}',AddBackslash(PreparedApp)+'installed.ini');
+  end;
   if not Exec(AddBackslash(PreparedApp)+'PulseTraceMaintenance.exe','--runtime-check','',SW_HIDE,ewWaitUntilTerminated,ExitCode) or (ExitCode <> 0) then if not WizardSilent then MsgBox(CustomMessage('runtime')+#13#10+'https://developer.microsoft.com/microsoft-edge/webview2/',mbInformation,MB_OK);
  end;
 end;
@@ -302,6 +339,10 @@ begin
  Result := Exec(ExpandConstant('{app}\PulseTraceMaintenance.exe'),'--close '+Quote(ExpandConstant('{app}\PulseTrace.exe')),'',SW_HIDE,ewWaitUntilTerminated,ExitCode) and (ExitCode=0);
  if not Result then begin MsgBox(CustomMessage('uninstallerror'),mbError,MB_OK); Exit; end;
  Owner := GetIniString('PulseTrace','OwnerSID','',ExpandConstant('{app}\installed.ini'));
+ if GetIniString('PulseTrace','CollectorId','',ExpandConstant('{app}\installed.ini')) <> '' then begin
+   Result := (Owner <> '') and CollectorCommand('--remove', Owner);
+   if not Result then begin MsgBox(CustomMessage('collectorerror'),mbError,MB_OK); Exit; end;
+ end;
  if Owner <> '' then Result := Exec(ExpandConstant('{app}\PulseTraceMaintenance.exe'),'--permissions '+Quote(ExpandConstant('{app}'))+' '+Quote(Owner)+' unlock','',SW_HIDE,ewWaitUntilTerminated,ExitCode) and (ExitCode=0);
  if not Result then begin MsgBox(CustomMessage('permissionerror'),mbError,MB_OK); Exit; end;
  if Owner <> '' then Result := Exec(ExpandConstant('{app}\PulseTraceMaintenance.exe'),'--existing-autostart '+Quote(ExpandConstant('{app}'))+' '+Quote(Owner)+' remove','',SW_HIDE,ewWaitUntilTerminated,ExitCode) and (ExitCode=0);

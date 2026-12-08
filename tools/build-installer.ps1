@@ -15,6 +15,7 @@ if($SetupAppId){
  if($SetupAppId -notmatch '^\{[0-9A-Fa-f-]{36}\}$'){throw 'Invalid installer AppId for isolated validation'}
  # Inno requires a doubled opening brace for a literal GUID in AppId.
  $arguments+="/DSetupAppId=$('{{'+$SetupAppId.Substring(1))"
+ $arguments+="/DCollectorId=$($SetupAppId.Trim('{}').Replace('-','').ToLowerInvariant())"
 }
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 & $iscc @arguments (Join-Path $root 'installer\PulseTrace.iss')

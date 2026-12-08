@@ -17,7 +17,7 @@ foreach($line in Get-Content -LiteralPath (Join-Path $extracted 'SHA256SUMS.txt'
 $files=@(Get-ChildItem -LiteralPath $extracted -Recurse -File)
 if($files.Count -ne $count+1){throw 'Unlisted files in package'}
 if($files | Where-Object {$_.Extension -in @('.db','.sqlite3','.log','.etl','.pcap','.pcapng') -or $_.Name -match 'tests|probe|benchmark|installed.ini'}){throw 'Unexpected test/runtime/installed files in portable package'}
-foreach($name in @('PulseTrace.exe','PulseTraceMaintenance.exe','WebView2Loader.dll')){if(-not(Test-Path -LiteralPath (Join-Path $extracted $name))){throw "Missing runtime file: $name"}}
+foreach($name in @('PulseTrace.exe','PulseTraceMaintenance.exe','PulseTraceCollector.exe','WebView2Loader.dll')){if(-not(Test-Path -LiteralPath (Join-Path $extracted $name))){throw "Missing runtime file: $name"}}
 foreach($name in @('PulseTraceWidget.exe','web\desktop\widget-view.js')){if(Test-Path -LiteralPath (Join-Path $extracted $name)){throw "Retired widget found in package: $name"}}
 $metadata=Get-Content -LiteralPath (Join-Path $extracted 'version.json') -Raw | ConvertFrom-Json
 if($metadata.version -ne $v.version -or (Get-Item -LiteralPath (Join-Path $extracted 'PulseTrace.exe')).VersionInfo.ProductVersion -ne $v.version){throw 'Portable version metadata mismatch'}

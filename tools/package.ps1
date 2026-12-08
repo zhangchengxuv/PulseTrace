@@ -11,7 +11,7 @@ if((Get-Process PulseTrace -ErrorAction SilentlyContinue) | Where-Object {$_.Pat
 if(Test-Path -LiteralPath (Join-Path $release 'data')){throw 'Release directory contains user data; choose a new version or move the release output manually'}
 New-Item -ItemType Directory -Force -Path $stage,(Join-Path $stage 'web'),(Join-Path $stage 'licenses'),(Join-Path $stage 'docs') | Out-Null
 try {
- foreach($name in @('PulseTrace.exe','PulseTraceMaintenance.exe','WebView2Loader.dll')){Copy-Item -LiteralPath (Join-Path $build $name) -Destination $stage}
+ foreach($name in @('PulseTrace.exe','PulseTraceMaintenance.exe','PulseTraceCollector.exe','WebView2Loader.dll')){Copy-Item -LiteralPath (Join-Path $build $name) -Destination $stage}
  $exeVersion=(Get-Item -LiteralPath (Join-Path $stage 'PulseTrace.exe')).VersionInfo.ProductVersion
  if($exeVersion -ne $version.version){throw "EXE metadata mismatch: $exeVersion / $($version.version)"}
  Copy-Item -LiteralPath (Join-Path $root 'web\desktop') -Destination (Join-Path $stage 'web') -Recurse
@@ -21,7 +21,7 @@ try {
  foreach($name in @('MinGW-w64-runtime-LICENSE.txt','MinGW-w64-LICENSE.txt','winpthreads-LICENSE.txt')){Copy-Item -LiteralPath (Join-Path $root "licenses\$name") -Destination (Join-Path $stage 'licenses')}
  Copy-Item -LiteralPath (Join-Path $root 'licenses/rust-1.93.1') -Destination (Join-Path $stage 'licenses') -Recurse
  Copy-Item -LiteralPath (Join-Path $root 'licenses/rust-dependencies') -Destination (Join-Path $stage 'licenses') -Recurse
- foreach($name in @('music.md','app-usage.md','traffic-rankings.md','performance-continuation.md','campus-portal.md','cloud-backup.md')){Copy-Item -LiteralPath (Join-Path $root "docs\$name") -Destination (Join-Path $stage 'docs')}
+ foreach($name in @('music.md','app-usage.md','traffic-rankings.md','network-collector.md','performance-continuation.md','campus-portal.md','cloud-backup.md')){Copy-Item -LiteralPath (Join-Path $root "docs\$name") -Destination (Join-Path $stage 'docs')}
  Copy-Item -LiteralPath (Join-Path $root "docs\releases\v$($version.version).md") -Destination (Join-Path $stage 'docs\release-notes.md')
  Copy-Item -LiteralPath (Join-Path $build 'version.json') -Destination $stage
  Copy-Item -LiteralPath (Join-Path $root 'build/deps/CppWinRT-LICENSE.txt') -Destination (Join-Path $stage 'licenses/CppWinRT-LICENSE.txt')

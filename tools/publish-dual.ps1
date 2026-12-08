@@ -53,7 +53,7 @@ try {
  if($LASTEXITCODE -ne 0 -or $tagCommit.Trim() -ne $commit){throw 'Create a reviewed release tag pointing to HEAD before publishing'}
  $reportPath=Join-Path $releaseRoot "validation-$tag.json"
  $report=Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
- if($report.SourceCommit -ne $commit -or $report.SourceTree -ne $tree -or -not $report.ReleaseTestsPassed -or -not $report.DebugTestsPassed -or -not $report.InstallerTestsPassed){throw 'Validation report must bind this clean source and all required tests'}
+ if($report.SourceCommit -ne $commit -or $report.SourceTree -ne $tree -or -not $report.ReleaseTestsPassed -or -not $report.DebugTestsPassed -or -not $report.InstallerTestsPassed -or -not $report.CollectorTestsPassed){throw 'Validation report must bind this clean source and all required tests, including ordinary-user collector installation'}
  foreach($a in $assets){if($report.Artifacts.($a.Name) -ne $a.Sha256){throw "Validated artifact changed: $($a.Name)"}}
  $gh=$env:GH_TOKEN;if(-not $gh){$gh=$env:GITHUB_TOKEN};$gt=$env:GITEE_TOKEN
  $notesFile=Join-Path $root "docs\releases\$tag.md"

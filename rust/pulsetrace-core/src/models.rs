@@ -457,10 +457,10 @@ impl Music {
 pub enum Model {
     ProcessData(crate::process_data::Data),
     #[cfg(all(windows, feature = "native-windows"))]
-    Process(Box<crate::process_native::Capture>),
+    Process(Box<crate::collector_client::Process>),
     NdisData(Box<crate::ndis_data::Data>),
     #[cfg(all(windows, feature = "native-windows"))]
-    Ndis(Box<crate::ndis_native::Capture>),
+    Ndis(Box<crate::collector_client::Ndis>),
     Network(crate::network_model::Network),
     CoreView,
     Input(crate::input_snapshot::Snapshot),
@@ -485,11 +485,11 @@ impl Model {
             18 => Some(Self::ProcessData(crate::process_data::Data::default())),
             #[cfg(all(windows, feature = "native-windows"))]
             19 => Some(Self::Process(Box::new(
-                crate::process_native::Capture::new(),
+                crate::collector_client::Process::new(),
             ))),
             16 => Some(Self::NdisData(Box::default())),
             #[cfg(all(windows, feature = "native-windows"))]
-            17 => Some(Self::Ndis(Box::new(crate::ndis_native::Capture::new()))),
+            17 => Some(Self::Ndis(Box::new(crate::collector_client::Ndis::new()))),
             15 => Some(Self::Network(crate::network_model::Network::default())),
             14 => Some(Self::CoreView),
             13 => Some(Self::Input(crate::input_snapshot::Snapshot::default())),

@@ -48,10 +48,14 @@ int wmain(int argc,wchar_t **argv){try{
  if(argc==5&&std::wstring(argv[1])==L"--existing-autostart"){
   const bool remove=std::wstring(argv[4])==L"remove";
   update_existing_autostart(argv[2],argv[3],remove);
-  if(remove){
+  {
    const auto com=CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
    if(SUCCEEDED(com)){
-    try{remove_startup_task_for_installation(argv[3],canonical_path(std::filesystem::path(argv[2])/L"PulseTrace.exe"));}
+    try{
+     const auto exe=canonical_path(std::filesystem::path(argv[2])/L"PulseTrace.exe");
+     if(remove)remove_startup_task_for_installation(argv[3],exe);
+     else lower_startup_task_for_installation(argv[3],exe);
+    }
     catch(...){CoUninitialize();throw;}
     CoUninitialize();
    }

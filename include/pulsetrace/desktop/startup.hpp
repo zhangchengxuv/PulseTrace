@@ -21,5 +21,6 @@ StartupTaskState set_startup_mode(std::string_view mode,const std::filesystem::p
 std::wstring startup_task_xml(const std::wstring &sid,const std::filesystem::path &exe,
                               const std::filesystem::path &data);
 void remove_startup_task_for_installation(const std::wstring &sid,const std::filesystem::path &exe);
+void lower_startup_task_for_installation(const std::wstring &sid,const std::filesystem::path &exe);
 void write_startup_error(const char *stage,unsigned long error=0) noexcept;
 }
