@@ -7,6 +7,25 @@ use std::slice;
 
 #[cfg(all(windows, feature = "native-windows"))]
 #[unsafe(no_mangle)]
+unsafe extern "C" fn pt_process_gate_target(
+    model: *const crate::models::Model,
+) -> *const std::ffi::c_void {
+    // SAFETY: constructor exclusively owns the model before starting a worker.
+    match unsafe { model.as_ref() } {
+        Some(crate::models::Model::Process(capture)) => capture.gate_target(),
+        _ => std::ptr::null(),
+    }
+}
+#[cfg(all(windows, feature = "native-windows"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_process_gate(target: *const std::ffi::c_void, enabled: bool) {
+    // SAFETY: this separate shared target stays alive until capture destruction;
+    // gate updates may run concurrently with the worker's exclusive model calls.
+    unsafe { crate::process_native::gate(target, enabled) };
+}
+
+#[cfg(all(windows, feature = "native-windows"))]
+#[unsafe(no_mangle)]
 unsafe extern "C" fn pt_ndis_set_gate(
     model: *mut crate::models::Model,
     callback: crate::ndis_native::GateCallback,

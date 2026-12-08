@@ -25,6 +25,11 @@ event/metadata entry point and redirects clock/control calls; it never starts a
 real ETW session. The separate native lifecycle test creates only provider-free
 fixture sessions and checks exited-owner cleanup and live/nonmatching retention.
 
+Process traffic was frozen from `075cbf4`. Replay supplies synthetic payloads,
+gate state and predetermined TDH schema results without starting ETW. The old
+counter/queue code remains independent; native Rust tests separately cover TDH
+metadata bounds, callbacks and process-handle lifetime attribution.
+
 Keep them independent from the Rust implementation. The differential replay
 covers capacity limits, reset/removal/copy behavior, invalid input, clock and
 retention boundaries, minute rollups, truncated link/IP headers and every packet

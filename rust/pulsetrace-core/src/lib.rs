@@ -31,6 +31,9 @@ mod network_model;
 mod network_native;
 pub mod packet;
 mod pending;
+mod process_data;
+#[cfg(all(windows, feature = "native-windows"))]
+mod process_native;
 mod protocol;
 mod rankings;
 mod settings;

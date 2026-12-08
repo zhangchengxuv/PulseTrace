@@ -455,6 +455,9 @@ impl Music {
 }
 
 pub enum Model {
+    ProcessData(crate::process_data::Data),
+    #[cfg(all(windows, feature = "native-windows"))]
+    Process(Box<crate::process_native::Capture>),
     NdisData(Box<crate::ndis_data::Data>),
     #[cfg(all(windows, feature = "native-windows"))]
     Ndis(Box<crate::ndis_native::Capture>),
@@ -479,6 +482,11 @@ pub enum Model {
 impl Model {
     pub fn new(kind: u32) -> Option<Self> {
         match kind {
+            18 => Some(Self::ProcessData(crate::process_data::Data::default())),
+            #[cfg(all(windows, feature = "native-windows"))]
+            19 => Some(Self::Process(Box::new(
+                crate::process_native::Capture::new(),
+            ))),
             16 => Some(Self::NdisData(Box::default())),
             #[cfg(all(windows, feature = "native-windows"))]
             17 => Some(Self::Ndis(Box::new(crate::ndis_native::Capture::new()))),
@@ -504,6 +512,9 @@ impl Model {
     }
     pub fn call(&mut self, operation: &str, p: &Value) -> Answer {
         match self {
+            Self::ProcessData(v) => v.call(operation, p),
+            #[cfg(all(windows, feature = "native-windows"))]
+            Self::Process(v) => v.call(operation, p),
             Self::NdisData(v) => v.call(operation, p),
             #[cfg(all(windows, feature = "native-windows"))]
             Self::Ndis(v) => v.call(operation, p),
@@ -535,6 +546,9 @@ impl Model {
     }
     pub fn duplicate(&self) -> Option<Self> {
         Some(match self {
+            Self::ProcessData(v) => Self::ProcessData(v.clone()),
+            #[cfg(all(windows, feature = "native-windows"))]
+            Self::Process(_) => return None,
             Self::NdisData(v) => Self::NdisData(v.clone()),
             #[cfg(all(windows, feature = "native-windows"))]
             Self::Ndis(_) => return None,
