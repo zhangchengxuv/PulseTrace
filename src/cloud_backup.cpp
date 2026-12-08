@@ -12,7 +12,9 @@ extern "C" void pt_cloud_service_call(const void*,const std::uint8_t*,std::size_
 struct CloudBackupService::Impl{
  std::function<std::filesystem::path()> capture;CloudTransport transport;std::atomic_bool cancel{};void* handle{};
  Impl(std::filesystem::path path,std::function<std::filesystem::path()> c,CloudTransport t,bool start):capture(std::move(c)),transport(std::move(t)){
-  const auto request=Json{{"path",rust::bytes_path(path)},{"version",app_version},{"start",start}}.dump();
+  using Native=CloudResponse(*)(const CloudRequest&,std::atomic_bool&);
+  const auto native=transport.target<Native>();
+  const auto request=Json{{"path",rust::bytes_path(path)},{"version",app_version},{"start",start},{"native_transport",native&&*native==cloud_https_request}}.dump();
   handle=pt_cloud_service_new(reinterpret_cast<const std::uint8_t*>(request.data()),request.size(),this,
    [](const std::uint8_t* request,std::size_t size,const std::uint8_t* bytes,std::size_t len,void* opaque,Reply reply,void* context)noexcept{
     auto& self=*static_cast<Impl*>(opaque);try{

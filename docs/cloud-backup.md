@@ -36,6 +36,8 @@ v0.7.0 的“设置 → 云备份”提供连接测试、立即备份、自动�
 
 合成 WebDAV transport 验证标准方法、认证/空间/频率错误、上传中断、下载校验失败、取消及数据库写入不被网络任务阻塞。真实核心队列/Online Backup 集成、DPAPI、AES-GCM 错口令/篡改、恢复确认、未来 schema 拒绝、路径穿越拒绝、未知配置保留、恢复中断回滚与请求预算均已测试。界面检查覆盖双语、双主题、八类导航及 800×600 DIP 缩放。
 
+2026-12-09 开发构建将 WebDAV WinHTTP 传输迁入 Rust，保留既有 TLS、重定向、取消和容量限制。与冻结 C++ 传输的拒绝／取消行为对照、本地无效 TLS 服务及默认云服务连接测试的错误路径通过；TLS 握手前不发送合成认证数据，未改变系统证书信任。其余备份／恢复回归仍使用合成 DAV，不能替代真实服务端验收。
+
 未提供真实坚果云账号，因此未声称官方服务端鉴权、上传、空间限制或异机恢复实测通过。没有长时间/大数据量网络及后台运行验收；上限、超时或配额触发后可查看失败记录和本地加密归档。
 
 参考：[坚果云第三方应用授权与频率限制](https://help.jianguoyun.com/?p=2064)、[SQLite Online Backup API](https://sqlite.org/backup.html)、[Windows DPAPI](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)、[CNG 认证加密](https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/ns-bcrypt-bcrypt_authenticated_cipher_mode_info)、[WinHTTP 安全](https://learn.microsoft.com/en-us/windows/win32/winhttp/winhttp-security-considerations)。

@@ -8,6 +8,8 @@ mod cloud_archive;
 #[cfg(all(windows, feature = "sqlite"))]
 mod cloud_crypto;
 #[cfg(all(windows, feature = "sqlite"))]
+mod cloud_http;
+#[cfg(all(windows, feature = "sqlite"))]
 mod cloud_service;
 #[cfg(all(windows, feature = "native-windows"))]
 pub mod collector;

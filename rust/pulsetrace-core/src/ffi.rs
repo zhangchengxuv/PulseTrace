@@ -295,6 +295,7 @@ unsafe extern "C" fn pt_cloud_service_new(
             callback,
         },
         p["start"].as_bool().unwrap_or(true),
+        p["native_transport"].as_bool().unwrap_or(false),
     )))
 }
 #[cfg(all(windows, feature = "sqlite"))]
@@ -336,6 +337,41 @@ unsafe extern "C" fn pt_cloud_service_call(
     unsafe { callback(ok, data.as_ptr(), data.len(), context) };
 }
 
+#[cfg(all(windows, feature = "sqlite"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_cloud_https(
+    request: *const u8,
+    request_len: usize,
+    bytes: *const u8,
+    len: usize,
+    ready: unsafe extern "C" fn(*mut std::ffi::c_void) -> bool,
+    callback: unsafe extern "C" fn(bool, u32, *const u8, usize, *mut std::ffi::c_void),
+    context: *mut std::ffi::c_void,
+) {
+    let result = (|| -> Result<(u32, Vec<u8>), String> {
+        // SAFETY: native adapter lends initialized JSON and an optional body for
+        // this synchronous call. Empty body pointers need not be dereferenceable.
+        let input = unsafe { slice::from_raw_parts(request, request_len) };
+        let body = if len == 0 {
+            &[]
+        } else {
+            // SAFETY: nonempty native body spans exactly len readable bytes.
+            unsafe { slice::from_raw_parts(bytes, len) }
+        };
+        let params = serde_json::from_slice(input).map_err(|_| "CLOUD_INVALID_REQUEST")?;
+        crate::cloud_http::request(&params, body, || {
+            // SAFETY: noexcept cancellation hook/context survive this entire call.
+            unsafe { ready(context) }
+        })
+    })();
+    let (ok, status, data) = match result {
+        Ok((status, body)) => (true, status, body),
+        Err(error) => (false, 0, error.into_bytes()),
+    };
+    // SAFETY: native callback synchronously copies the borrowed owned result and
+    // catches exceptions; no Rust allocator ownership or unwind crosses the ABI.
+    unsafe { callback(ok, status, data.as_ptr(), data.len(), context) };
+}
 #[cfg(all(windows, feature = "sqlite"))]
 #[unsafe(no_mangle)]
 unsafe extern "C" fn pt_cloud_bytes(

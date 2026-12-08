@@ -232,6 +232,7 @@ struct Shared {
     root: PathBuf,
     version: String,
     foreign: Foreign,
+    native_transport: bool,
 }
 impl Shared {
     fn lock(&self) -> MutexGuard<'_, State> {
@@ -301,7 +302,12 @@ impl Shared {
             s.quota["requests"] = json!(count + 2);
             json_write(&self.root.join("quota.json"), &s.quota)?;
         }
-        let result=self.foreign.call(json!({"operation":"transport","method":method,"url":url,"account":c["account"].as_str().unwrap_or(""),"password":c["app_password"].as_str().unwrap_or(""),"create_only":create,"depth":depth}),body)?;
+        let params = json!({"operation":"transport","method":method,"url":url,"account":c["account"].as_str().unwrap_or(""),"password":c["app_password"].as_str().unwrap_or(""),"create_only":create,"depth":depth});
+        let result = if self.native_transport {
+            crate::cloud_http::request(&params, body, || !self.cancel.load(Ordering::SeqCst))
+        } else {
+            self.foreign.call(params, body)
+        }?;
         self.cancelled()?;
         Ok(result)
     }
@@ -566,7 +572,13 @@ pub struct Service {
     worker: Mutex<Option<JoinHandle<()>>>,
 }
 impl Service {
-    pub fn new(data: PathBuf, version: String, foreign: Foreign, start: bool) -> Self {
+    pub fn new(
+        data: PathBuf,
+        version: String,
+        foreign: Foreign,
+        start: bool,
+        native_transport: bool,
+    ) -> Self {
         let root = data.join("cloud");
         let mut s = State {
             config: json!({"enabled":false,"server":"https://dav.jianguoyun.com/dav/","directory":"PulseTrace/Backups","automatic":false,"interval_minutes":1440}),
@@ -637,6 +649,7 @@ impl Service {
             root,
             version,
             foreign,
+            native_transport,
         });
         let worker = if start {
             let shared = shared.clone();
