@@ -1,5 +1,14 @@
 # PulseTrace 开发状态
 
+## Rust 原生核心迁移第一批（2026-12-08）
+
+- 用户目标为整个项目迁入 Rust，并保持功能和 UI。当前完成鼠标聚合、键盘统计和链路／IP 报文解析的实际替换，桌面程序默认链接 Rust 静态库；**整个项目尚未完成重构**，核心服务、存储、系统采集、音乐、校园网、备份／更新与原生窗口仍有 C++ 实现。后续范围见 [Rust 迁移记录](rust-migration.md)。
+- 使用固定 Rust 1.93.1、Cargo workspace 和 CMake 联合构建；bootstrap 仅写入项目 `build/tools/rust`，固定 rustup 安装器并校验 SHA-256。正常构建禁用 Rustup 自动安装，Cargo 使用 locked／offline。补齐静态标准库版权清单与封包复制规则。产品版本继续来自原有 CMake 版本源。
+- `web/desktop`、Win32／WebView2 窗口代码、消息协议和 SQLite schema 9 未修改。五个 C++ oracle 文件与迁移前 `592964c` 对照，仅改命名空间和 include，且不进入产品链接。52 万组合成样本完成 1,313,633 项差异断言；原鼠标测试的 300 万样本继续通过。
+- Portable LLVM x64 Release／Debug 均实际构建并通过完整 CTest **40／40**；最终 CMake 调整后重跑 Rust／C++ 对照和 Rust 单元测试 **2／2**。Cargo fmt、Clippy（`-D warnings`）、单独 Cargo test、PowerShell 解析、README 校验通过。额外的 1600×900 DIP、125% DPI 英文浅色原生自检通过并检查截图。短时合成鼠标回放在旧版和 Rust 版均精确计数，记录的私有内存增量为 0；不作性能优越性或真实硬件无丢失声明。
+- 重构前基线实际为 37／38，既有校园网设置测试固定 `2026-11` 账期导致跨月失败；已单独提交测试修正，生产账期逻辑未改。所有新增回放为合成输入；截图、测试数据库、日志和工具链保持在忽略的 build 目录。
+- MSVC、非 Windows 算法构建、Windows 10、真实高频设备、完整 IP 抓包对照和长时间运行未在本轮验证。不创建 Tag、Release 或安装包；当前混合实现不能称为全 Rust 版本。
+
 ## v0.9.1 补丁版（2026-11-26）
 
 - 将版本源更新至 0.9.1。双语 README 指向新版本，已发布的 v0.9.0 功能说明和截图说明继续保留。安装包沿用 SQLite schema 9。

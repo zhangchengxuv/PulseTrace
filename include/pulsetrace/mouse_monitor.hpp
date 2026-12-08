@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <vector>
+#include "pulsetrace/rust_state.hpp"
 
 namespace pulsetrace {
 // Classification describes available evidence, never proof of physical origin.
@@ -60,16 +61,8 @@ public:
     [[nodiscard]] std::size_t capacity_minutes() const noexcept { return minutes_.size(); }
     [[nodiscard]] std::int64_t latest_minute() const noexcept { return latest_minute_; }
 private:
-    struct ButtonState { bool down{}, candidate{}, released{}; std::uint64_t first_down_ms{}; };
-    struct DeviceState {
-        bool used{};
-        std::uintptr_t device{};
-        Source source{Source::Unknown};
-        std::array<ButtonState, 5> buttons{};
-    };
-    DeviceState* device_state(const MouseSample& sample) noexcept;
     std::vector<MinuteAggregate> minutes_;
-    std::array<DeviceState, 64> devices_{};
+    std::array<rust::MouseDeviceState, 64> devices_{};
     std::array<MouseCounts, source_count> lifetime_{};
     MouseDiagnostics diagnostics_{};
     std::int64_t latest_minute_{-1};

@@ -1,0 +1,2 @@
+# Preserve the pinned upstream notices byte-for-byte, including original spaces.
+licenses/rust-1.93.1/** -text -whitespace

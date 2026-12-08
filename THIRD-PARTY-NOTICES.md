@@ -4,6 +4,7 @@ PulseTrace 自有源码与文档采用根目录 [MIT License](LICENSE)。下列�
 
 - Microsoft.Web.WebView2 SDK 1.0.4314.35，Microsoft 官方 NuGet 包。发布中只包含 x64 WebView2Loader.dll，遵循 SDK LICENSE/NOTICE 中的再分发条款；系统 Evergreen Runtime 单独提供，不随包附带 Chromium。完整条款见 licenses/WebView2-LICENSE.txt 和 WebView2-NOTICE.txt。
 - SQLite 3.54.1 amalgamation，官方 sqlite.org 发行，公有领域。来源：https://www.sqlite.org/copyright.html 。静态链接；禁用动态扩展加载与 DQS，不包含数据库 CLI。
+- Rust 1.93.1 标准库及其运行库组件静态链接到应用，Rust 编译器和 Cargo 不随产品安装。保留固定工具链原附的标准库版权清单及许可原文：`licenses/rust-1.93.1/COPYRIGHT-library.html` 和 `licenses/rust-1.93.1/licenses/`。Rust 自有代码采用 MIT OR Apache-2.0；各标准库依赖按清单保留原许可。来源：https://github.com/rust-lang/rust/tree/1.93.1 。
 - nlohmann/json 3.12.0，MIT，Copyright Niels Lohmann。完整许可见 licenses/json-LICENSE.MIT。
 - LLVM-MinGW 20260616 / Clang 22.1.8、libc++/libunwind 静态运行库，LLVM Apache-2.0 with LLVM exceptions 及 mingw-w64 对应许可。完整 LLVM 许可随包提供；mingw-w64 组件含公有领域、ZPL 等许可，来源 https://github.com/mingw-w64/mingw-w64 。CMake 仅构建工具，不是产品运行依赖。
 

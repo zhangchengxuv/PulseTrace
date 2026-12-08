@@ -71,7 +71,7 @@ Windows 10/11 x64，需要 Microsoft Edge WebView2 Evergreen Runtime。
 
 ## 技术栈
 
-C++20 · Win32 / Raw Input · WebView2 · SQLite · CMake
+Rust（原生核心迁移中）· C++20 · Win32 / Raw Input · WebView2 · SQLite · CMake / Cargo
 
 ## AI 开发声明与开源协议
 

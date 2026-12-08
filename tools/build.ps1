@@ -8,7 +8,7 @@ Push-Location -LiteralPath $projectRoot
 try {
     if ($Toolchain -eq 'PortableLLVM') {
         $toolRoot = Join-Path $projectRoot 'build\tools'
-        $llvm = Join-Path $toolRoot 'llvm-mingw-20260616-ucrt-x86_64\bin'
+        $llvm = (Join-Path $toolRoot 'llvm-mingw-20260616-ucrt-x86_64\bin').Replace('\','/')
         $cmake = Join-Path $toolRoot 'cmake-3.31.8-windows-x86_64\bin\cmake.exe'
         if (-not (Test-Path -LiteralPath $cmake) -or -not (Test-Path -LiteralPath (Join-Path $llvm 'clang++.exe'))) {
             throw 'Portable tools missing; see README.md. This script never downloads or installs tools.'
