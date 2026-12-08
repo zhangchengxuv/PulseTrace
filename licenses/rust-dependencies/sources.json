@@ -177,6 +177,22 @@
     },
     {
         "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/syn/2.0.119",
+        "Name":  "syn",
+        "Version":  "2.0.119",
+        "Files":  [
+                      {
+                          "Sha256":  "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+                          "File":  "LICENSE-APACHE"
+                      },
+                      {
+                          "Sha256":  "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+                          "File":  "LICENSE-MIT"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
         "Source":  "https://crates.io/crates/syn/3.0.10",
         "Name":  "syn",
         "Version":  "3.0.10",
@@ -208,6 +224,182 @@
                       {
                           "Sha256":  "f7db81051789b729fea528a63ec4c938fdcb93d9d61d97dc8cc2e9df6d47f2a1",
                           "File":  "LICENSE-UNICODE"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/windows/0.62.2",
+        "Name":  "windows",
+        "Version":  "0.62.2",
+        "Files":  [
+                      {
+                          "Sha256":  "c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b",
+                          "File":  "license-apache-2.0"
+                      },
+                      {
+                          "Sha256":  "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+                          "File":  "license-mit"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/windows-collections/0.3.2",
+        "Name":  "windows-collections",
+        "Version":  "0.3.2",
+        "Files":  [
+                      {
+                          "Sha256":  "c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b",
+                          "File":  "license-apache-2.0"
+                      },
+                      {
+                          "Sha256":  "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+                          "File":  "license-mit"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/windows-core/0.62.2",
+        "Name":  "windows-core",
+        "Version":  "0.62.2",
+        "Files":  [
+                      {
+                          "Sha256":  "c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b",
+                          "File":  "license-apache-2.0"
+                      },
+                      {
+                          "Sha256":  "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+                          "File":  "license-mit"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/windows-future/0.3.2",
+        "Name":  "windows-future",
+        "Version":  "0.3.2",
+        "Files":  [
+                      {
+                          "Sha256":  "c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b",
+                          "File":  "license-apache-2.0"
+                      },
+                      {
+                          "Sha256":  "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+                          "File":  "license-mit"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/windows-implement/0.60.2",
+        "Name":  "windows-implement",
+        "Version":  "0.60.2",
+        "Files":  [
+                      {
+                          "Sha256":  "c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b",
+                          "File":  "license-apache-2.0"
+                      },
+                      {
+                          "Sha256":  "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+                          "File":  "license-mit"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/windows-interface/0.59.3",
+        "Name":  "windows-interface",
+        "Version":  "0.59.3",
+        "Files":  [
+                      {
+                          "Sha256":  "c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b",
+                          "File":  "license-apache-2.0"
+                      },
+                      {
+                          "Sha256":  "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+                          "File":  "license-mit"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/windows-link/0.2.1",
+        "Name":  "windows-link",
+        "Version":  "0.2.1",
+        "Files":  [
+                      {
+                          "Sha256":  "c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b",
+                          "File":  "license-apache-2.0"
+                      },
+                      {
+                          "Sha256":  "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+                          "File":  "license-mit"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/windows-numerics/0.3.1",
+        "Name":  "windows-numerics",
+        "Version":  "0.3.1",
+        "Files":  [
+                      {
+                          "Sha256":  "c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b",
+                          "File":  "license-apache-2.0"
+                      },
+                      {
+                          "Sha256":  "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+                          "File":  "license-mit"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/windows-result/0.4.1",
+        "Name":  "windows-result",
+        "Version":  "0.4.1",
+        "Files":  [
+                      {
+                          "Sha256":  "c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b",
+                          "File":  "license-apache-2.0"
+                      },
+                      {
+                          "Sha256":  "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+                          "File":  "license-mit"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/windows-strings/0.5.1",
+        "Name":  "windows-strings",
+        "Version":  "0.5.1",
+        "Files":  [
+                      {
+                          "Sha256":  "c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b",
+                          "File":  "license-apache-2.0"
+                      },
+                      {
+                          "Sha256":  "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+                          "File":  "license-mit"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/windows-threading/0.2.1",
+        "Name":  "windows-threading",
+        "Version":  "0.2.1",
+        "Files":  [
+                      {
+                          "Sha256":  "c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b",
+                          "File":  "license-apache-2.0"
+                      },
+                      {
+                          "Sha256":  "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+                          "File":  "license-mit"
                       }
                   ]
     },

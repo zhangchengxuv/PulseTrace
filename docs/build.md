@@ -25,6 +25,7 @@ Music uses generated C++/WinRT headers. Existing checkouts should also run `tool
 `bootstrap-rust.ps1` 将工具链保存在 `build/tools/rust`，校验固定 rustup 1.28.2 安装器的 SHA-256，不修改系统 PATH 或用户配置，并用 `cargo fetch --locked` 缓存 `Cargo.lock` 固定的依赖。CMake 自动查找此位置；如果使用已有全局 Rust，则需自行安装 `rust-toolchain.toml` 指定的 1.93.1 工具链及匹配的 `x86_64-pc-windows-msvc` 或 `x86_64-pc-windows-gnullvm` target，并完成 locked fetch。切换 C++ 工具链前运行对应的 Rust bootstrap。正常构建采用 `--locked --offline`，不会下载依赖。
 
 Windows 的 `sqlite` Cargo feature 使用 `cc` 编译原有固定 SQLite amalgamation，保持同一版本和编译选项；C++ 适配与 Rust 共用这一 SQLite 实例。以下独立检查要求先完成 `bootstrap-deps.ps1`。
+该 feature 同时启用 `native-windows`，通过固定的 windows-rs 0.62.2 读取 Windows API；Cargo.lock 和依赖许可清单随源码保存。
 
 Rust 单独检查 / Standalone Rust checks (PowerShell, portable LLVM):
 

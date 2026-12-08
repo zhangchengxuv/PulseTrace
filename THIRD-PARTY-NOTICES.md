@@ -6,7 +6,7 @@ PulseTrace 自有源码与文档采用根目录 [MIT License](LICENSE)。下列�
 - SQLite 3.54.1 amalgamation，官方 sqlite.org 发行，公有领域。来源：https://www.sqlite.org/copyright.html 。静态链接；禁用动态扩展加载与 DQS，不包含数据库 CLI。
 - Rust 1.93.1 标准库及其运行库组件静态链接到应用，Rust 编译器和 Cargo 不随产品安装。保留固定工具链原附的标准库版权清单及许可原文：`licenses/rust-1.93.1/COPYRIGHT-library.html` 和 `licenses/rust-1.93.1/licenses/`。Rust 自有代码采用 MIT OR Apache-2.0；各标准库依赖按清单保留原许可。来源：https://github.com/rust-lang/rust/tree/1.93.1 。
 - nlohmann/json 3.12.0，MIT，Copyright Niels Lohmann。完整许可见 licenses/json-LICENSE.MIT。
-- Rust Cargo 依赖按 `Cargo.lock` 固定。serde／serde_json 及其依赖、构建用 cc／find-msvc-tools／shlex 的许可原文与来源清单保留在 `licenses/rust-dependencies/`，逐文件 SHA-256 见 `sources.json`；构建依赖本身不随应用运行。
+- Rust Cargo 依赖按 `Cargo.lock` 固定。serde／serde_json、Microsoft windows-rs 0.62.2 的 Windows／COM 绑定及其辅助依赖、构建用 cc／find-msvc-tools／shlex 的许可原文与来源清单保留在 `licenses/rust-dependencies/`，逐文件 SHA-256 见 `sources.json`；构建依赖本身不随应用运行。Windows 绑定项目来源：https://github.com/microsoft/windows-rs 。
 - LLVM-MinGW 20260616 / Clang 22.1.8、libc++/libunwind 静态运行库，LLVM Apache-2.0 with LLVM exceptions 及 mingw-w64 对应许可。完整 LLVM 许可随包提供；mingw-w64 组件含公有领域、ZPL 等许可，来源 https://github.com/mingw-w64/mingw-w64 。CMake 仅构建工具，不是产品运行依赖。
 
   MinGW-w64 静态运行库的完整版权和再分发声明现随源码与发行包保留在 `licenses/MinGW-w64-runtime-LICENSE.txt`、`licenses/MinGW-w64-LICENSE.txt`、`licenses/winpthreads-LICENSE.txt`；原文来自固定版本工具链，未经改写。

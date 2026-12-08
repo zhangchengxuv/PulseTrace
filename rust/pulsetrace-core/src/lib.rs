@@ -23,6 +23,9 @@ mod models;
 mod monthly;
 pub mod mouse;
 mod native_files;
+mod network_model;
+#[cfg(all(windows, feature = "native-windows"))]
+mod network_native;
 pub mod packet;
 mod pending;
 mod protocol;

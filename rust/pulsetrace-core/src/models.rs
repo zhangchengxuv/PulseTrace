@@ -455,6 +455,7 @@ impl Music {
 }
 
 pub enum Model {
+    Network(crate::network_model::Network),
     CoreView,
     Input(crate::input_snapshot::Snapshot),
     Usage(Usage),
@@ -475,6 +476,7 @@ pub enum Model {
 impl Model {
     pub fn new(kind: u32) -> Option<Self> {
         match kind {
+            15 => Some(Self::Network(crate::network_model::Network::default())),
             14 => Some(Self::CoreView),
             13 => Some(Self::Input(crate::input_snapshot::Snapshot::default())),
             1 => Some(Self::Usage(Usage::default())),
@@ -496,6 +498,7 @@ impl Model {
     }
     pub fn call(&mut self, operation: &str, p: &Value) -> Answer {
         match self {
+            Self::Network(v) => v.call(operation, p),
             Self::CoreView => crate::core_view::call(operation, p),
             Self::Input(v) => v.call(operation, p),
             Self::Usage(v) => v.call(operation, p),
@@ -523,6 +526,7 @@ impl Model {
     }
     pub fn duplicate(&self) -> Option<Self> {
         Some(match self {
+            Self::Network(v) => Self::Network(v.clone()),
             Self::CoreView => Self::CoreView,
             Self::Input(v) => Self::Input(v.clone()),
             Self::Usage(v) => Self::Usage(v.clone()),

@@ -14,6 +14,11 @@ APIs remain shared. The input oracle substitutes a controlled clock and retains
 the original aggregation/handoff routine. These adapters isolate business parity
 from live Windows collection and never intercept another application's input.
 
+Network observations and interface selection were frozen from `27a6ab7`. Their
+IP Helper/clock/COM calls are redirected to deterministic synthetic fixtures and
+the NDIS capture object is a stub. The original counter, route, event, selection
+and status logic stays independent from the Rust model.
+
 Keep them independent from the Rust implementation. The differential replay
 covers capacity limits, reset/removal/copy behavior, invalid input, clock and
 retention boundaries, minute rollups, truncated link/IP headers and every packet

@@ -3,6 +3,7 @@
 #include <limits>
 #include <span>
 #include <string>
+#include "pulsetrace/rust_json.hpp"
 namespace pulsetrace {
 struct NetworkCandidate {
     std::string id;
@@ -13,14 +14,8 @@ struct NetworkCandidate {
 inline std::string select_network_interface(std::span<const NetworkCandidate> candidates,
                                             const std::string &selected,
                                             const std::string &previous) {
-    if (!selected.empty()) return selected;
-    const NetworkCandidate *best = nullptr;
-    for (const auto &candidate : candidates) {
-        if (!candidate.up || !candidate.physical) continue;
-        if (!best || candidate.default_cost < best->default_cost ||
-            (candidate.default_cost == best->default_cost && candidate.id == previous))
-            best = &candidate;
-    }
-    return best ? best->id : std::string{};
+    Json rows=Json::array();
+    for(const auto& candidate:candidates)rows.push_back({{"id",candidate.id},{"up",candidate.up},{"physical",candidate.physical},{"default_cost",candidate.default_cost}});
+    return rust::Model(15).call("select",{{"candidates",std::move(rows)},{"selected",selected},{"previous",previous}}).get<std::string>();
 }
 } // namespace pulsetrace
