@@ -46,7 +46,7 @@ std::string decrypt(const std::filesystem::path &path){
  std::string plain(reinterpret_cast<char*>(output.pbData),output.cbData);SecureZeroMemory(output.pbData,output.cbData);LocalFree(output.pbData);return plain;
 }
 }
-void validate_controller(const std::string &url){if(!url.empty())endpoint(url);}
+void validate_controller(const std::string &url){rust::Model(9).call("validate_controller",{{"url",url}});}
 struct TrafficRankings::Impl {
  std::filesystem::path data;mutable std::mutex mutex;std::condition_variable wake;std::thread worker;bool quit{},active{},native{},mihomo{},domains{};unsigned generation{},applied_generation{~0u};
  std::string controller,secret;RankingAccumulator bins;Json state=Json::object(),speed=Json::array();ProcessTrafficCapture capture;

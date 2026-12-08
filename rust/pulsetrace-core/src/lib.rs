@@ -1,6 +1,28 @@
-//! Platform independent collection algorithms. The desktop adapter owns the
-//! buffers; Rust borrows them only for the duration of each synchronous call.
+//! Collection, persistence and application business services. Desktop adapters
+//! lend buffers only for synchronous calls; owned models retain Rust state.
+#![recursion_limit = "512"]
+mod campus;
+#[cfg(all(windows, feature = "sqlite"))]
+mod cloud_archive;
+#[cfg(all(windows, feature = "sqlite"))]
+mod cloud_crypto;
+#[cfg(all(windows, feature = "sqlite"))]
+mod cloud_service;
+#[cfg(feature = "sqlite")]
+mod database;
 mod ffi;
 pub mod keyboard;
+mod models;
+#[cfg(feature = "sqlite")]
+mod monthly;
 pub mod mouse;
+mod native_files;
 pub mod packet;
+mod pending;
+mod protocol;
+mod rankings;
+mod settings;
+#[cfg(feature = "sqlite")]
+mod sqlite;
+pub mod statistics;
+mod update;

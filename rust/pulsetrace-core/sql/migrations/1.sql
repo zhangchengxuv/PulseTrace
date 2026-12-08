@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS counts(session TEXT NOT NULL,minute INTEGER NOT NULL,module TEXT NOT NULL,metric TEXT NOT NULL,value INTEGER NOT NULL,PRIMARY KEY(session,minute,module,metric)) WITHOUT ROWID;CREATE INDEX IF NOT EXISTS counts_range ON counts(minute,module);PRAGMA user_version=1;

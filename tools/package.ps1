@@ -20,6 +20,7 @@ try {
  Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $stage
  foreach($name in @('MinGW-w64-runtime-LICENSE.txt','MinGW-w64-LICENSE.txt','winpthreads-LICENSE.txt')){Copy-Item -LiteralPath (Join-Path $root "licenses\$name") -Destination (Join-Path $stage 'licenses')}
  Copy-Item -LiteralPath (Join-Path $root 'licenses/rust-1.93.1') -Destination (Join-Path $stage 'licenses') -Recurse
+ Copy-Item -LiteralPath (Join-Path $root 'licenses/rust-dependencies') -Destination (Join-Path $stage 'licenses') -Recurse
  foreach($name in @('music.md','app-usage.md','traffic-rankings.md','performance-continuation.md','campus-portal.md','cloud-backup.md')){Copy-Item -LiteralPath (Join-Path $root "docs\$name") -Destination (Join-Path $stage 'docs')}
  Copy-Item -LiteralPath (Join-Path $root "docs\releases\v$($version.version).md") -Destination (Join-Path $stage 'docs\release-notes.md')
  Copy-Item -LiteralPath (Join-Path $build 'version.json') -Destination $stage

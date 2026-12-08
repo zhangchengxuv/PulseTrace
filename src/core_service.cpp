@@ -16,97 +16,19 @@ namespace {
 std::string path_utf8(const std::filesystem::path &path) {
     const auto text=path.u8string();return {text.begin(),text.end()};
 }
-void validate_config(const Json &c) {
-    for(const char *key:{"music_enabled","music_qq","music_netease"})if(!c.at(key).is_boolean())throw std::invalid_argument("Expected boolean music setting");
-    if(!c.at("music_threshold_seconds").is_number_integer()||c.at("music_threshold_seconds")<1||c.at("music_threshold_seconds")>3600)throw std::invalid_argument("Invalid music threshold");
-    for(const char *key:{"usage_enabled","usage_icons"})if(!c.at(key).is_boolean())throw std::invalid_argument("Expected boolean usage setting");
-    for(const auto &[key,lo,hi]:{std::tuple{"usage_idle_seconds",15,3600},std::tuple{"usage_retention_days",1,365}})if(!c.at(key).is_number_integer()||c.at(key)<lo||c.at(key)>hi)throw std::invalid_argument("Invalid usage setting");
-    if(!c.at("usage_exclusions").is_array()||c.at("usage_exclusions").size()>128)throw std::invalid_argument("Invalid usage exclusions");
-    for(const auto &v:c.at("usage_exclusions"))if(!v.is_string()||v.get<std::string>().empty()||v.get<std::string>().size()>2048)throw std::invalid_argument("Invalid usage exclusion");
-    for(const char *key:{"ranking_windows_enabled","ranking_mihomo_enabled","ranking_domains_enabled"})if(!c.at(key).is_boolean())throw std::invalid_argument("Expected boolean ranking setting");
-    if(!c.at("ranking_retention_days").is_number_integer()||c.at("ranking_retention_days")<1||c.at("ranking_retention_days")>365)throw std::invalid_argument("Invalid ranking retention");
-    validate_controller(c.at("mihomo_controller").get<std::string>());
-    const auto language=c.at("language").get<std::string>();if(language!="system"&&language!="zh-CN"&&language!="en-US")throw std::invalid_argument("Invalid interface language");
-    if(!c.at("config_version").is_number_integer()||c.at("config_version")!=1)throw std::invalid_argument("Unsupported configuration version; original file preserved");
-    const auto channel=c.at("update_channel").get<std::string>();if(channel!="stable"&&channel!="preview")throw std::invalid_argument("Invalid update channel");
-    const auto source=c.at("update_source").get<std::string>();if(source!="auto"&&source!="github"&&source!="gitee")throw std::invalid_argument("Invalid update source");
-    for(const auto &[key,lo,hi]:{std::tuple{"taskbar_font_size",8,12},std::tuple{"taskbar_precision",0,3},std::tuple{"taskbar_offset_x",-200,200},std::tuple{"taskbar_offset_y",-200,200}})if(!c.at(key).is_number_integer()||c.at(key)<lo||c.at(key)>hi)throw std::invalid_argument("Invalid taskbar style number");
-    const auto font=c.at("taskbar_font").get<std::string>();if(font!="Segoe UI Variable Text"&&font!="Segoe UI"&&font!="Microsoft YaHei UI"&&font!="Consolas")throw std::invalid_argument("Unsupported taskbar font");
-    const auto unit=c.at("taskbar_unit").get<std::string>();if(unit!="auto"&&unit!="bytes"&&unit!="kib"&&unit!="mib")throw std::invalid_argument("Invalid taskbar unit");
-    for(const char *key:{"taskbar_upload_color","taskbar_download_color"}){const auto value=c.at(key).get<std::string>();if(value.size()!=7||value[0]!='#'||value.substr(1).find_first_not_of("0123456789abcdefABCDEF")!=std::string::npos)throw std::invalid_argument("Invalid taskbar color");}
-    const auto mode=c.at("taskbar_mode").get<std::string>();if(mode!="embedded"&&mode!="floating"&&mode!="tray")throw std::invalid_argument("Invalid taskbar mode");
-    const auto background=c.at("taskbar_background").get<std::string>();if(background!="transparent"&&background!="subtle")throw std::invalid_argument("Invalid taskbar background");
-    if(!c.at("taskbar_monitor").is_number_integer()||c.at("taskbar_monitor")<0||c.at("taskbar_monitor")>32)throw std::invalid_argument("Invalid taskbar monitor");
-    for(const char *key:{"close_to_tray","capture_on_launch","check_updates_on_start"})if(!c.at(key).is_boolean())throw std::invalid_argument("Expected boolean setting");
-    if(!c.at("campus_enabled").is_boolean())throw std::invalid_argument("Expected boolean campus setting");
-    validate_campus_alert_settings(c.at("campus_alerts"));
-    if(!c.at("campus_traffic_radix").is_number_integer()||(c.at("campus_traffic_radix")!=1000&&c.at("campus_traffic_radix")!=1024))throw std::invalid_argument("Invalid campus traffic radix");
-    if(!c.at("campus_linear_tariff").is_boolean())throw std::invalid_argument("Invalid campus tariff confirmation");
-    if(c.at("campus_price_basis")!="school"&&c.at("campus_price_basis")!="legacy_bytes")throw std::invalid_argument("Invalid campus price basis");
-    normalize_campus_portal_url(c.at("campus_portal_url").get<std::string>());
-    if(!c.at("campus_allowed_origins").is_array()||c.at("campus_allowed_origins").size()>8)throw std::invalid_argument("Invalid campus allowed origins");
-    for(const auto &origin:c.at("campus_allowed_origins")){
-        if(!origin.is_string())throw std::invalid_argument("Campus allowed origin must be text");
-        campus_origin(origin.get<std::string>());
-    }
-    if(!c.at("campus_refresh_minutes").is_number_integer()||c.at("campus_refresh_minutes")<5||c.at("campus_refresh_minutes")>1440)
-        throw std::invalid_argument("Campus refresh interval must be 5..1440 minutes");
-    if(!c.at("campus_unit_price").is_number()||!std::isfinite(c.at("campus_unit_price").get<double>())||
-       c.at("campus_unit_price").get<double>()<0||c.at("campus_unit_price").get<double>()>1000)
-        throw std::invalid_argument("Invalid campus unit price");
-    if(c.value("campus_price_unit",std::string("GiB"))!="GB"&&c.value("campus_price_unit",std::string("GiB"))!="GiB")
-        throw std::invalid_argument("Invalid campus price unit");
-    const auto theme = c.at("theme").get<std::string>();
-    if (theme != "light" && theme != "dark" && theme != "system")
-        throw std::invalid_argument("Invalid theme");
-    const auto &days = c.at("retention_days");
-    const auto &seconds = c.at("flush_seconds");
-    if (!days.is_number_integer() || days < 1 || days > 365 || !seconds.is_number_integer() || seconds < 5 ||
-        seconds > 300)
-        throw std::invalid_argument("Settings outside supported range");
-    const auto interface = c.at("network_interface").get<std::string>();
-    if (interface.size() > 32 ||
-        !std::all_of(interface.begin(), interface.end(), [](char c) { return c >= '0' && c <= '9'; }))
-        throw std::invalid_argument("Invalid interface identifier");
-}
+void validate_config(const Json& config){rust::Model(9).call("validate",config);}
 Json row(std::int64_t minute, const char *module, std::string metric, std::uint64_t value) {
     return {{"minute", minute}, {"module", module}, {"metric", std::move(metric)}, {"value", value}};
 }
 } // namespace
 CoreService::CoreService(std::filesystem::path data) : data_(std::filesystem::absolute(std::move(data)).lexically_normal()) {
-    config_ = {{"theme", "system"},       {"retention_days", 30},  {"flush_seconds", 30},
-               {"network_interface", ""}, {"close_to_tray", true}, {"capture_on_launch", false},
-               {"config_version",1},{"update_channel","stable"},{"update_source","auto"},{"check_updates_on_start",false},
-               {"taskbar_font","Segoe UI Variable Text"},{"taskbar_font_size",10},{"taskbar_unit","auto"},{"taskbar_precision",1},{"taskbar_upload_color","#3498db"},{"taskbar_download_color","#8bc4ea"},{"taskbar_offset_x",0},{"taskbar_offset_y",0},{"taskbar_mode","embedded"},{"taskbar_monitor",0},{"taskbar_background","transparent"},{"language","system"},
-               {"ranking_windows_enabled",false},{"ranking_mihomo_enabled",false},{"ranking_domains_enabled",false},{"ranking_retention_days",30},{"mihomo_controller",""},{"usage_enabled",true},{"usage_idle_seconds",120},{"usage_exclusions",Json::array()},{"usage_icons",true},{"usage_retention_days",30}};
-    config_["music_enabled"]=false;config_["music_qq"]=true;config_["music_netease"]=true;config_["music_threshold_seconds"]=30;
-    config_["campus_enabled"]=false;config_["campus_portal_url"]="";config_["campus_allowed_origins"]=Json::array();config_["campus_refresh_minutes"]=5;config_["campus_unit_price"]=0.0;config_["campus_price_unit"]="GiB";
-    config_["campus_traffic_radix"]=1024;config_["campus_price_basis"]="school";config_["campus_linear_tariff"]=false;
-    config_["campus_price_unit"]="GB";
-    config_["campus_alerts"]={{"free_enabled",false},{"balance_enabled",false},{"free_gb",5.0},{"balance_cny",10.0}};
-    std::ifstream in(data_ / "config.json");
-    bool migrate=false;
-    if (in) {
-        Json c;
-        in >> c;
-        if(!c.is_object())throw std::invalid_argument("Configuration must be an object");
-        if(c.contains("config_version")&&(!c["config_version"].is_number_integer()||c["config_version"]>1||c["config_version"]<0))throw std::invalid_argument("Configuration from a newer version; original preserved");
-        migrate=c.value("config_version",0)==0;c["config_version"]=1;
-        if(!c.contains("campus_price_basis")){
-            c["campus_price_basis"]="legacy_bytes";
-            if(!c.contains("campus_price_unit"))c["campus_price_unit"]="GiB";
-            migrate=true;
-        }
-        for(auto it=config_.begin();it!=config_.end();++it)if(!c.contains(it.key()))c[it.key()]=it.value();
-        config_=std::move(c);
-    }
-    if(in.is_open())in.close();
-    validate_config(config_);
+    const auto settings=rust::Model(9).call("load",{{"directory",path_utf8(data_)}});
+    config_=settings.at("config");const bool migrate=settings.at("migrate").get<bool>();
     std::string campus_rule_error;
     try{campus_rules_=load_campus_rules(data_);}catch(const std::exception &e){
         campus_rule_error=e.what();campus_rules_={{"format",1},{"portals",Json::array()}};
     }
-    if(migrate){const auto directory=data_/"backups";std::filesystem::create_directories(directory);std::filesystem::copy_file(data_/"config.json",directory/("config.pre-v0-"+std::to_string(utc_now_ms())+".json"));save_config();}
+    if(migrate)rust::Model(9).call("migrate",{{"directory",path_utf8(data_)},{"config",config_},{"now_ms",utc_now_ms()}});
     session_ = std::to_string(utc_now_ms()) + "-" + std::to_string(GetCurrentProcessId());
     rankings_=std::make_unique<TrafficRankings>(data_);
     usage_=std::make_unique<AppUsageMonitor>();
@@ -391,19 +313,7 @@ void CoreService::on_reset() noexcept {
         disable_capture();
     }
 }
-void CoreService::save_config() {
-    const auto temp = data_ / "config.json.tmp";
-    {
-        std::ofstream out(temp);
-        out << config_.dump(2);
-        out.close();
-        if (!out)
-            throw std::runtime_error("Cannot save configuration");
-    }
-    if (!MoveFileExW(temp.c_str(), (data_ / "config.json").c_str(),
-                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-        throw std::runtime_error("Cannot replace configuration");
-}
+void CoreService::save_config(){rust::Model(9).call("save",{{"directory",path_utf8(data_)},{"config",config_}});}
 Json CoreService::execute(const Json &request, DatabaseManager *connection) {
     const auto database=[&]() -> DatabaseManager& {if(!connection)throw std::runtime_error("SQLite database unavailable; recovery is pending");return *connection;};
     const auto type = request.at("type").get<std::string>();

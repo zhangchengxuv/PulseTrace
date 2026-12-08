@@ -13,3 +13,13 @@ unsafe_op_in_unsafe_fn = "deny"
 
 [lints.clippy]
 undocumented_unsafe_blocks = "deny"
+
+[dependencies]
+serde = "1"
+serde_json = {version = "1", features = ["float_roundtrip"]}
+
+[build-dependencies]
+cc = { version = "1", optional = true }
+
+[features]
+sqlite = ["dep:cc"]

@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <windows.h>
+#include "pulsetrace/rust_json.hpp"
 
 namespace pulsetrace {
 // Statistics retain UTC minute keys. Local buckets return the UTC instant at
@@ -12,9 +13,6 @@ class StatisticsBuckets {
     std::int64_t start(std::int64_t minute);
 
   private:
-    int width_;
-    bool local_;
-    DYNAMIC_TIME_ZONE_INFORMATION zone_{};
-    std::int64_t first_{1}, end_{0};
+    rust::Model model_{11};
 };
 }

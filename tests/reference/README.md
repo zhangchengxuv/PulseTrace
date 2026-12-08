@@ -1,8 +1,12 @@
 # C++ migration oracle
 
-These are test-only copies of mouse, keyboard and packet algorithms from commit
-`592964c`, before the Rust migration. Only the namespace and local include paths
-have changed. They are compiled into `rust_parity_tests`, never into PulseTrace.
+These are test-only snapshots from before the corresponding Rust migration:
+mouse, keyboard and packet algorithms from `592964c`; usage/music timelines,
+update/rankings/protocol, campus/journal, SQLite and cloud crypto from `6539e36`.
+The configuration `.inc` files extract the original defaults and validation
+functions; the controller snapshot spells the WinHTTP port alias as `uint16_t`.
+Namespaces and local includes isolate the old code from production symbols.
+Snapshots compile only into the differential test executables, never PulseTrace.
 
 Keep them independent from the Rust implementation. The differential replay
 covers capacity limits, reset/removal/copy behavior, invalid input, clock and

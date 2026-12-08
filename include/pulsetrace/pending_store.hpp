@@ -12,7 +12,6 @@ class PendingStore {
   Json read(const std::filesystem::path &file) const;
   void acknowledge(const std::string &session) const;
  private:
-  std::filesystem::path path(const std::string &session) const;
   std::filesystem::path directory_;
 };
 }

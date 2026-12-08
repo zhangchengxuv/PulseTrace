@@ -1,5 +1,6 @@
 #pragma once
 #include "pulsetrace/json.hpp"
+#include "pulsetrace/rust_json.hpp"
 #include <map>
 #include <memory>
 #include <string>
@@ -22,9 +23,7 @@ class MusicTimeline {
     Json rows()const;
     void persisted_before(std::int64_t minute);
  private:
-    struct Session {MusicObservation song;std::string key;std::uint64_t tick{},continuous{};std::int64_t utc{};bool counted{};};
-    std::map<std::string,Session> sessions_;
-    std::map<std::string,Json> buckets_;
+    rust::Model model_{2};
 };
 class MusicMonitor {
  public:

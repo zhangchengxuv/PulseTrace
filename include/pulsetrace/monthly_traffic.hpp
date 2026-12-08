@@ -14,9 +14,6 @@ class MonthlyTrafficStore {
     void clear();
     std::string month_at(std::int64_t utc_minute) const;
   private:
-    void publish(const std::string &month) const;
-    std::filesystem::path directory_;
-    DYNAMIC_TIME_ZONE_INFORMATION zone_{};
-    std::string zone_key_;
+    rust::Model model_{12};
 };
 } // namespace pulsetrace

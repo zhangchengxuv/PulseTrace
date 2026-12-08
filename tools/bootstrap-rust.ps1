@@ -19,5 +19,10 @@ try {
  if($LASTEXITCODE -ne 0){throw 'Project-local Rust bootstrap failed'}
  & (Join-Path $env:CARGO_HOME 'bin/rustup.exe') component add rustfmt clippy --toolchain "1.93.1-$target"
  if($LASTEXITCODE -ne 0){throw 'Rust format/lint components unavailable'}
+ Push-Location -LiteralPath $root
+ try {
+  & (Join-Path $env:CARGO_HOME 'bin/cargo.exe') fetch --locked --target $target
+  if($LASTEXITCODE -ne 0){throw 'Pinned Rust dependencies unavailable'}
+ } finally {Pop-Location}
  Write-Output "Rust 1.93.1 ($target) ready in build/tools/rust. System PATH and user profiles were not modified."
 } finally {$env:CARGO_HOME=$oldCargo;$env:RUSTUP_HOME=$oldRustup}

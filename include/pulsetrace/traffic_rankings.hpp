@@ -1,5 +1,6 @@
 #pragma once
 #include "pulsetrace/json.hpp"
+#include "pulsetrace/rust_json.hpp"
 #include <map>
 #include <memory>
 #include <string>
@@ -17,8 +18,8 @@ class RankingAccumulator {
   Json rows()const;
   void discard_before(std::int64_t minute);
   void clear_domains();void clear();
-  std::uint64_t capacity_events()const noexcept{return capacity_events_;}
- private:std::map<std::string,Json> bins_;std::uint64_t capacity_events_{};
+  std::uint64_t capacity_events()const noexcept{return model_.counter();}
+ private:rust::Model model_{4};
 };
 enum RankingQuality:unsigned {ranking_sampled=1,ranking_gap=2,ranking_reset=4,ranking_unresolved=8,ranking_loss=16,ranking_capacity=32};
 class MihomoDeltaTracker {
@@ -26,9 +27,7 @@ class MihomoDeltaTracker {
   Json consume(const Json &document,std::int64_t time_ms,bool domains,RankingAccumulator &out);
   void interrupt();void reset();
  private:
-  struct Connection {std::uint64_t up{},down{};std::string fingerprint;};
-  std::map<std::string,Connection> previous_;
-  std::int64_t last_ms_{};std::uint64_t upload_total_{},download_total_{};bool gap_{};
+  rust::Model model_{5};
 };
 class ProcessTrafficCapture {
  public:

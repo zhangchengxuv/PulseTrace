@@ -1,6 +1,7 @@
 #pragma once
 #include "pulsetrace/json.hpp"
 #include "pulsetrace/sqlite_error.hpp"
+#include "pulsetrace/rust_json.hpp"
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -65,14 +66,9 @@ class DatabaseManager {
     static constexpr int supported_schema=9;
     void backup(const std::filesystem::path &destination) const;
     static void backup_file(const std::filesystem::path &source,const std::filesystem::path &destination);
-    Json migration_info() const{return migration_;}
+    Json migration_info() const;
 
   private:
-    struct ReadOnlyTag{};
-    explicit DatabaseManager(ReadOnlyTag){}
-    sqlite3 *db_{};
-    bool batch_{};
-    Json migration_;
-    void exec(const char *sql) const;
+    rust::Model model_{10};
 };
 } // namespace pulsetrace

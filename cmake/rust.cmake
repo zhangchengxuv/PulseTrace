@@ -16,6 +16,8 @@ if(MSVC)
   set(_rust_name pulsetrace_core.lib)
 elseif(MINGW)
   set(PULSETRACE_RUST_TARGET x86_64-pc-windows-gnullvm)
+  list(APPEND PULSETRACE_RUST_ENV
+    "CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER=${CMAKE_C_COMPILER}")
   set(_rust_name libpulsetrace_core.a)
 else()
   # Retain the existing non-Windows, desktop-disabled algorithm/test build.
@@ -31,16 +33,24 @@ else()
   set(_rust_name libpulsetrace_core.a)
 endif()
 set(_rust_profile "$<IF:$<CONFIG:Debug>,debug,release>")
+set(_rust_features)
+set(_rust_native_sources)
+if(WIN32 AND PULSETRACE_BUILD_DESKTOP)
+  list(APPEND _rust_features --features sqlite)
+  set(_rust_sqlite "${PULSETRACE_DEPS}/sqlite-amalgamation-3540100/sqlite3.c")
+  list(APPEND _rust_native_sources "${_rust_sqlite}")
+  list(APPEND PULSETRACE_RUST_ENV "PULSETRACE_SQLITE_SOURCE=${_rust_sqlite}")
+endif()
 set(_rust_profile_arg "$<IF:$<CONFIG:Debug>,dev,release>")
 set(_rust_dir "${CMAKE_BINARY_DIR}/cargo")
 set(_rust_library "${_rust_dir}/${PULSETRACE_RUST_TARGET}/${_rust_profile}/${_rust_name}")
-file(GLOB_RECURSE _rust_sources CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/rust/*.rs")
+file(GLOB_RECURSE _rust_sources CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/rust/*.rs" "${CMAKE_SOURCE_DIR}/rust/*.sql")
 add_custom_command(OUTPUT "${_rust_library}"
   COMMAND ${CMAKE_COMMAND} -E env ${PULSETRACE_RUST_ENV}
     "${PULSETRACE_CARGO}" build --locked --offline --manifest-path "${CMAKE_SOURCE_DIR}/Cargo.toml"
-    --package pulsetrace-core --target "${PULSETRACE_RUST_TARGET}"
+    --package pulsetrace-core ${_rust_features} --target "${PULSETRACE_RUST_TARGET}"
     --target-dir "${_rust_dir}" --profile "${_rust_profile_arg}"
-  DEPENDS ${_rust_sources} "${CMAKE_SOURCE_DIR}/Cargo.toml"
+  DEPENDS ${_rust_sources} ${_rust_native_sources} "${CMAKE_SOURCE_DIR}/Cargo.toml"
     "${CMAKE_SOURCE_DIR}/Cargo.lock" "${CMAKE_SOURCE_DIR}/rust/pulsetrace-core/Cargo.toml"
     "${CMAKE_SOURCE_DIR}/rust-toolchain.toml" "${CMAKE_SOURCE_DIR}/.cargo/config.toml"
   WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
@@ -50,7 +60,7 @@ add_library(pulsetrace_rust INTERFACE)
 add_dependencies(pulsetrace_rust pulsetrace_rust_build)
 target_link_libraries(pulsetrace_rust INTERFACE "${_rust_library}")
 if(WIN32)
-  target_link_libraries(pulsetrace_rust INTERFACE advapi32 bcrypt kernel32 ntdll userenv ws2_32 dbghelp)
+  target_link_libraries(pulsetrace_rust INTERFACE advapi32 bcrypt crypt32 winhttp kernel32 ntdll userenv ws2_32 dbghelp)
 else()
   find_package(Threads REQUIRED)
   target_link_libraries(pulsetrace_rust INTERFACE Threads::Threads ${CMAKE_DL_LIBS} m)
@@ -63,7 +73,7 @@ if(BUILD_TESTING)
   add_test(NAME rust_core_unit_tests
     COMMAND ${CMAKE_COMMAND} -E env ${PULSETRACE_RUST_ENV}
       "${PULSETRACE_CARGO}" test --locked --offline --manifest-path "${CMAKE_SOURCE_DIR}/Cargo.toml"
-      --package pulsetrace-core --target "${PULSETRACE_RUST_TARGET}"
+      --package pulsetrace-core ${_rust_features} --target "${PULSETRACE_RUST_TARGET}"
       --target-dir "${_rust_dir}" --profile "${_rust_profile_arg}")
   set_tests_properties(rust_core_unit_tests PROPERTIES
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 90)

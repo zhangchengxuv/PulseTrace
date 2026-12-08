@@ -1,0 +1,226 @@
+﻿[
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/cc/1.13.0",
+        "Name":  "cc",
+        "Version":  "1.13.0",
+        "Files":  [
+                      {
+                          "Sha256":  "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+                          "File":  "LICENSE-APACHE"
+                      },
+                      {
+                          "Sha256":  "378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397",
+                          "File":  "LICENSE-MIT"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/find-msvc-tools/0.1.17",
+        "Name":  "find-msvc-tools",
+        "Version":  "0.1.17",
+        "Files":  [
+                      {
+                          "Sha256":  "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+                          "File":  "LICENSE-APACHE"
+                      },
+                      {
+                          "Sha256":  "378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397",
+                          "File":  "LICENSE-MIT"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/itoa/1.0.19",
+        "Name":  "itoa",
+        "Version":  "1.0.19",
+        "Files":  [
+                      {
+                          "Sha256":  "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+                          "File":  "LICENSE-APACHE"
+                      },
+                      {
+                          "Sha256":  "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+                          "File":  "LICENSE-MIT"
+                      }
+                  ]
+    },
+    {
+        "License":  "Unlicense OR MIT",
+        "Source":  "https://crates.io/crates/memchr/2.8.4",
+        "Name":  "memchr",
+        "Version":  "2.8.4",
+        "Files":  [
+                      {
+                          "Sha256":  "01c266bced4a434da0051174d6bee16a4c82cf634e2679b6155d40d75012390f",
+                          "File":  "COPYING"
+                      },
+                      {
+                          "Sha256":  "0f96a83840e146e43c0ec96a22ec1f392e0680e6c1226e6f3ba87e0740af850f",
+                          "File":  "LICENSE-MIT"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/proc-macro2/1.0.107",
+        "Name":  "proc-macro2",
+        "Version":  "1.0.107",
+        "Files":  [
+                      {
+                          "Sha256":  "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+                          "File":  "LICENSE-APACHE"
+                      },
+                      {
+                          "Sha256":  "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+                          "File":  "LICENSE-MIT"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/quote/1.0.47",
+        "Name":  "quote",
+        "Version":  "1.0.47",
+        "Files":  [
+                      {
+                          "Sha256":  "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+                          "File":  "LICENSE-APACHE"
+                      },
+                      {
+                          "Sha256":  "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+                          "File":  "LICENSE-MIT"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/serde/1.0.229",
+        "Name":  "serde",
+        "Version":  "1.0.229",
+        "Files":  [
+                      {
+                          "Sha256":  "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+                          "File":  "LICENSE-APACHE"
+                      },
+                      {
+                          "Sha256":  "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+                          "File":  "LICENSE-MIT"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/serde_core/1.0.229",
+        "Name":  "serde_core",
+        "Version":  "1.0.229",
+        "Files":  [
+                      {
+                          "Sha256":  "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+                          "File":  "LICENSE-APACHE"
+                      },
+                      {
+                          "Sha256":  "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+                          "File":  "LICENSE-MIT"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/serde_derive/1.0.229",
+        "Name":  "serde_derive",
+        "Version":  "1.0.229",
+        "Files":  [
+                      {
+                          "Sha256":  "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+                          "File":  "LICENSE-APACHE"
+                      },
+                      {
+                          "Sha256":  "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+                          "File":  "LICENSE-MIT"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/serde_json/1.0.157",
+        "Name":  "serde_json",
+        "Version":  "1.0.157",
+        "Files":  [
+                      {
+                          "Sha256":  "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+                          "File":  "LICENSE-APACHE"
+                      },
+                      {
+                          "Sha256":  "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+                          "File":  "LICENSE-MIT"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/shlex/2.0.1",
+        "Name":  "shlex",
+        "Version":  "2.0.1",
+        "Files":  [
+                      {
+                          "Sha256":  "553fffcd9b1cb158bc3e9edc35da85ca5c3b3d7d2e61c883ebcfa8a65814b583",
+                          "File":  "LICENSE-APACHE"
+                      },
+                      {
+                          "Sha256":  "4455bf75a91154108304cb283e0fea9948c14f13e20d60887cf2552449dea3b1",
+                          "File":  "LICENSE-MIT"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT OR Apache-2.0",
+        "Source":  "https://crates.io/crates/syn/3.0.10",
+        "Name":  "syn",
+        "Version":  "3.0.10",
+        "Files":  [
+                      {
+                          "Sha256":  "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+                          "File":  "LICENSE-APACHE"
+                      },
+                      {
+                          "Sha256":  "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+                          "File":  "LICENSE-MIT"
+                      }
+                  ]
+    },
+    {
+        "License":  "(MIT OR Apache-2.0) AND Unicode-3.0",
+        "Source":  "https://crates.io/crates/unicode-ident/1.0.27",
+        "Name":  "unicode-ident",
+        "Version":  "1.0.27",
+        "Files":  [
+                      {
+                          "Sha256":  "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+                          "File":  "LICENSE-APACHE"
+                      },
+                      {
+                          "Sha256":  "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+                          "File":  "LICENSE-MIT"
+                      },
+                      {
+                          "Sha256":  "f7db81051789b729fea528a63ec4c938fdcb93d9d61d97dc8cc2e9df6d47f2a1",
+                          "File":  "LICENSE-UNICODE"
+                      }
+                  ]
+    },
+    {
+        "License":  "MIT",
+        "Source":  "https://crates.io/crates/zmij/1.0.23",
+        "Name":  "zmij",
+        "Version":  "1.0.23",
+        "Files":  [
+                      {
+                          "Sha256":  "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+                          "File":  "LICENSE-MIT"
+                      }
+                  ]
+    }
+]
