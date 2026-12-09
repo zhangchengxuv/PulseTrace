@@ -4,13 +4,13 @@ const root=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f
 const zh=read('README.md'),en=read('README_EN.md');let checks=0;
 function check(value,label){assert.ok(value,label);checks++;}
 for(const [file,text]of [['README.md',zh],['README_EN.md',en]]){
- check((text.match(/^# /gm)||[]).length===1&&(text.match(/^## /gm)||[]).length===6,'seven-section README '+file);
- check(text.split('\n').length<85,'concise README '+file);
+ check((text.match(/^# /gm)||[]).length===1&&(text.match(/^## /gm)||[]).length>=4,'structured README '+file);
+ check(text.split('\n').length<70,'concise README '+file);
  for(const [,target]of text.matchAll(/!?\[[^\]]*\]\(([^)]+)\)/g))if(!/^https:\/\//.test(target))check(fs.existsSync(path.join(root,target)),'relative link '+target);
- check(text.includes('Private Bytes')&&text.includes('Working Set')&&text.includes('12'),'explicit memory/CPU units');
- check(text.includes('OpenAI Codex')&&text.includes('GPT-6'),'tool and confirmed model kept distinct');
+ for(const [,src]of text.matchAll(/<img[^>]+src="([^"]+)"/g))if(!/^https:\/\//.test(src))check(fs.existsSync(path.join(root,src)),'image src '+src);
+ check(text.includes('OpenAI Codex'),'AI assistance disclosure');
 }
-assert.deepEqual(zh.match(/\d+(?:\.\d+)?(?:%| MiB)/g),en.match(/\d+(?:\.\d+)?(?:%| MiB)/g),'bilingual performance figures agree');checks++;
+assert.deepEqual(zh.match(/\d+(?:\.\d+)?\s*MiB/g),en.match(/\d+(?:\.\d+)?\s*MiB/g),'bilingual memory figures agree');checks++;
 const images=['dashboard','network','keyboard','mouse','usage','taskbar'];
 for(const image of images){const name='docs/screenshots/'+image+'.png',bytes=fs.readFileSync(path.join(root,name));check(bytes.subarray(1,4).toString()==='PNG','valid PNG '+name);if(image!=='taskbar')check(bytes.readUInt32BE(16)===2000&&bytes.readUInt32BE(20)===1125,'uniform native page dimensions');
  for(let offset=8;offset+12<=bytes.length;){const length=bytes.readUInt32BE(offset),chunk=bytes.toString('ascii',offset+4,offset+8);check(!['tEXt','iTXt','zTXt','eXIf'].includes(chunk),'no metadata in screenshot');offset+=12+length;}
