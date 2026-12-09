@@ -5,6 +5,44 @@
 use crate::{keyboard, mouse, packet};
 use std::slice;
 
+#[cfg(all(windows, feature = "native-windows"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_update_feed(
+    channel: *const u8,
+    channel_len: usize,
+    bytes: *const u8,
+    len: usize,
+    callback: unsafe extern "C" fn(bool, *const u8, usize, *mut std::ffi::c_void),
+    context: *mut std::ffi::c_void,
+) {
+    let result = (|| -> Result<String, String> {
+        // SAFETY: adapter lends channel and original XML bytes for this call.
+        // Zero lengths are accepted without constructing a null raw slice.
+        let (channel, xml) = unsafe {
+            (
+                if channel_len == 0 {
+                    &[]
+                } else {
+                    slice::from_raw_parts(channel, channel_len)
+                },
+                if len == 0 {
+                    &[]
+                } else {
+                    slice::from_raw_parts(bytes, len)
+                },
+            )
+        };
+        let channel = std::str::from_utf8(channel).map_err(|_| "Invalid release feed")?;
+        crate::update_native::github_feed_version(xml, channel)
+    })();
+    let (ok, value) = match result {
+        Ok(value) => (true, value),
+        Err(error) => (false, error),
+    };
+    // SAFETY: noexcept callback synchronously copies result; no pointers escape.
+    unsafe { callback(ok, value.as_ptr(), value.len(), context) };
+}
+
 #[unsafe(no_mangle)]
 extern "C" fn pt_capture_window_new() -> *mut std::sync::Arc<crate::capture_gate::Window> {
     Box::into_raw(Box::new(std::sync::Arc::new(

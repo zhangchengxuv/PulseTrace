@@ -40,3 +40,8 @@ and its qualification change; both versions use the same Windows GDI+ PNG codec.
 The ranking executable compares exact data URIs for the built PulseTrace resource,
 synthetic malformed files, Unicode paths and rejected locations. It never runs a
 fixture executable or reads a user's traffic or input history.
+
+The Atom version-only fallback was frozen from `5a4eab0`. Its XmlLite parsing,
+namespace/path checks and errors remain independent; SemVer uses the separately
+validated public model. Feed parity includes original byte encodings, prohibited
+DTDs, depth/size limits and stable/preview filtering. No external entity is read.

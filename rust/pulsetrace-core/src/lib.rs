@@ -65,4 +65,6 @@ mod sqlite;
 pub mod statistics;
 mod update;
 #[cfg(all(windows, feature = "native-windows"))]
+mod update_native;
+#[cfg(all(windows, feature = "native-windows"))]
 mod usage_native;
