@@ -1,36 +1,21 @@
 #include "pulsetrace/update.hpp"
 #include "pulsetrace/version.hpp"
-#include <windows.h>
-#include <winhttp.h>
-#include <wintrust.h>
-#include <softpub.h>
-#include <wincrypt.h>
-#include <bcrypt.h>
-#include <array>
-#include <algorithm>
-#include <fstream>
-#include <future>
-#include <iomanip>
-#include <sstream>
+#include <exception>
 #include <stdexcept>
 #ifndef PULSETRACE_PUBLISHER_SHA256
 #define PULSETRACE_PUBLISHER_SHA256 ""
 #endif
 namespace pulsetrace {
-extern "C" void pt_update_receive(const std::uint8_t*,std::size_t,bool(*)(void*),bool(*)(const std::uint8_t*,std::size_t,void*),void(*)(bool,const std::uint8_t*,std::size_t,void*),void*);
-extern "C" void pt_update_file(unsigned,const std::uint16_t*,std::size_t,const std::uint8_t*,std::size_t,void(*)(bool,const std::uint8_t*,std::size_t,void*),void*);
-namespace {
-using Sink=std::function<void(const char*,std::size_t)>;
-void receive(const std::string& url,std::uint64_t limit,const std::atomic<bool>& cancel,const Sink& sink){
- struct Reply{const std::atomic<bool>& cancel;const Sink& sink;bool ok{};std::string error;std::exception_ptr failure;} reply{cancel,sink,false,{},{}};
- const auto request=Json{{"url",url},{"limit",limit},{"version",app_version}}.dump();
- pt_update_receive(reinterpret_cast<const std::uint8_t*>(request.data()),request.size(),
-  [](void* context)noexcept{return !static_cast<Reply*>(context)->cancel.load();},
-  [](const std::uint8_t* bytes,std::size_t len,void* context)noexcept{auto& reply=*static_cast<Reply*>(context);try{reply.sink(reinterpret_cast<const char*>(bytes),len);return true;}catch(...){reply.failure=std::current_exception();return false;}},
-  [](bool ok,const std::uint8_t* bytes,std::size_t len,void* context)noexcept{auto& reply=*static_cast<Reply*>(context);try{reply.ok=ok;reply.error.assign(reinterpret_cast<const char*>(bytes),len);}catch(...){reply.failure=std::current_exception();}},&reply);
- if(reply.failure)std::rethrow_exception(reply.failure);
- if(!reply.ok)throw std::runtime_error(reply.error);
+extern "C" {
+using UpdateChunk=bool(*)(const std::uint8_t*,std::size_t,void*);
+using UpdateReply=void(*)(bool,const std::uint8_t*,std::size_t,void*);
+using UpdateTransport=void(*)(const std::uint8_t*,std::size_t,void*,UpdateChunk,void*,UpdateReply,void*);
+void* pt_update_service_new(const std::uint16_t*,std::size_t,const std::uint8_t*,std::size_t,void*,UpdateTransport);
+void pt_update_service_delete(void*);
+void pt_update_service_call(const void*,const std::uint8_t*,std::size_t,UpdateReply,void*);
+void pt_update_file(unsigned,const std::uint16_t*,std::size_t,const std::uint8_t*,std::size_t,UpdateReply,void*);
 }
+namespace {
 Json update_file(unsigned operation,const std::filesystem::path& path,const std::string& pin={}){
  struct Reply{bool ok{};std::string bytes;std::exception_ptr error;} reply;const auto native=path.native();
  pt_update_file(operation,reinterpret_cast<const std::uint16_t*>(native.data()),native.size(),reinterpret_cast<const std::uint8_t*>(pin.data()),pin.size(),
@@ -39,81 +24,44 @@ Json update_file(unsigned operation,const std::filesystem::path& path,const std:
  if(!reply.ok)throw std::runtime_error(reply.bytes);
  return Json::parse(reply.bytes);
 }
-bool pe64(const std::filesystem::path& file){return update_file(2,file).get<bool>();}
 }
 std::string sha256_file(const std::filesystem::path& file){return update_file(0,file).get<std::string>();}
 bool trusted_installer(const std::filesystem::path& file,const std::string& pin){return update_file(1,file,pin).get<bool>();}
-UpdateService::UpdateService(std::filesystem::path data,Transport transport):transport_(std::move(transport)),data_(std::move(data)),state_({{"phase","idle"},{"busy",false},{"current",app_version},{"last_check_ms",0},{"publisher_pinned",std::string(PULSETRACE_PUBLISHER_SHA256).size()==64}}){
- try{std::ifstream in(data_/"updates"/"last-check.json");Json previous;if(in>>previous)state_["last_check_ms"]=previous.value("last_check_ms",0LL);}catch(...){}
-}
-UpdateService::~UpdateService(){cancel();if(worker_.joinable())worker_.join();}
-Json UpdateService::status()const{std::lock_guard lock(mutex_);return state_;}
-void UpdateService::patch(Json values){std::lock_guard lock(mutex_);for(auto it=values.begin();it!=values.end();++it)state_[it.key()]=it.value();}
-void UpdateService::read(const std::string &url,std::uint64_t limit,const Sink &sink){
- if(!trusted_update_url(url))throw std::runtime_error("Untrusted repository URL");std::uint64_t received=0;
- const auto bounded=[&](const char *s,std::size_t n){if(cancelled_)throw std::runtime_error("Update cancelled");received+=n;if(received>limit)throw std::runtime_error("Response exceeds expected size");sink(s,n);};
- if(transport_)transport_(url,limit,cancelled_,bounded);else receive(url,limit,cancelled_,bounded);
-}
-std::string UpdateService::fetch(const std::string &url,const std::atomic<bool> &,std::uint64_t limit){std::string body;read(url,limit,[&](const char *s,std::size_t n){body.append(s,n);});return body;}
-void UpdateService::cancel(){cancelled_=true;}
-void UpdateService::start(std::function<void()> work){
- {std::lock_guard lock(mutex_);if(state_.value("busy",false))throw std::runtime_error("Update operation already running");state_["busy"]=true;state_["error"]="";}
- if(worker_.joinable())worker_.join();cancelled_=false;
- worker_=std::thread([this,work=std::move(work)]{try{work();}catch(const std::exception &e){patch({{"phase",cancelled_?"cancelled":"error"},{"error",e.what()}});}patch({{"busy",false}});});
-}
-void UpdateService::check(std::string channel,std::string source){
- if((channel!="stable"&&channel!="preview")||(source!="auto"&&source!="github"&&source!="gitee"))throw std::invalid_argument("Invalid update source/channel");
- start([this,channel,source]{patch({{"phase","checking"},{"latest",""},{"notes",""},{"size",0},{"received",0},{"partial_sources",false},{"metadata_only",false},{"release_page",source=="gitee"?"https://gitee.com/zhangchenxuv/pulse-trace/releases":"https://github.com/zhangchengxuv/PulseTrace/releases"},{"downloaded",false},{"can_install",false},{"providers",Json::array()}});
-  {std::lock_guard lock(mutex_);candidates_.clear();installer_.clear();}
-  struct Result{std::optional<UpdateAsset> asset;Json report;};
-  auto query=[&](const std::string &provider){const auto begin=GetTickCount64();Result result;result.report={{"source",provider}};try{
-   if(provider=="github")result.asset=github_release(Json::parse(fetch("https://api.github.com/repos/zhangchengxuv/PulseTrace/releases?per_page=100",cancelled_)),channel);
-   else result.asset=gitee_release(Json::parse(fetch("https://gitee.com/api/v5/repos/zhangchenxuv/pulse-trace/releases?per_page=100",cancelled_)),channel,[&](std::int64_t id){return Json::parse(fetch("https://gitee.com/api/v5/repos/zhangchenxuv/pulse-trace/releases/"+std::to_string(id)+"/attach_files?per_page=100",cancelled_));});
-   result.report["version"]=result.asset?result.asset->version:"";
-   if(result.asset&&SemVersion::parse(result.asset->version).compare(SemVersion::parse(app_version))<=0)result.asset.reset();
-   if(result.asset)result.asset->sha256=parse_checksum(fetch(result.asset->checksum_url,cancelled_,4096),result.asset->name);
-   result.report["ok"]=true;
-  }catch(const std::exception &e){
-   result.asset.reset();result.report["ok"]=false;result.report["error"]=e.what();
-   const std::string message=e.what();result.report["error_code"]=message.starts_with("UPDATE_RATE_LIMITED:")?"rate_limited":message.find("HTTP 403")!=message.npos?"access_denied":message.find("Network")!=message.npos?"network":"source";
-   if(provider=="github"&&result.report["error_code"]=="rate_limited"&&!cancelled_){
-    try{result.report["version"]=github_feed_version(fetch("https://github.com/zhangchengxuv/PulseTrace/releases.atom",cancelled_),channel);result.report["metadata_only"]=true;result.report["ok"]=true;}
-    catch(const std::exception &fallback){result.report["fallback_error"]=fallback.what();}
-   }
-  }const auto latency=GetTickCount64()-begin;result.report["elapsed_ms"]=latency;if(result.asset)result.asset->latency_ms=latency;return result;};
-  std::vector<std::future<Result>> requests;if(source!="gitee")requests.push_back(std::async(std::launch::async,query,"github"));if(source!="github")requests.push_back(std::async(std::launch::async,query,"gitee"));
-  Json providers=Json::array();std::vector<UpdateAsset> assets;unsigned success=0;for(auto &f:requests){auto r=f.get();if(r.asset)assets.push_back(*r.asset);if(r.report.value("ok",false))success++;providers.push_back(r.report);}patch({{"providers",providers}});if(cancelled_)throw std::runtime_error("Update cancelled");if(!success)throw std::runtime_error("All selected release sources failed; see source diagnostics");
-  auto selected=choose_updates(std::move(assets),app_version);const auto now=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();patch({{"last_check_ms",now},{"partial_sources",success<requests.size()}});
-  std::filesystem::create_directories(data_/"updates");{std::ofstream out(data_/"updates"/"last-check.json");out<<Json{{"last_check_ms",now}};}
-  {
-   const bool authoritative=std::any_of(providers.begin(),providers.end(),[](const auto &p){return p.value("ok",false)&&!p.value("metadata_only",false);});
-   for(const auto &p:providers)if(p.value("metadata_only",false)){
-    const auto version=p.at("version").get<std::string>();
-    // Atom omits GitHub's prerelease flag and installer metadata. Never authorize
-    // download/install or claim a stable-channel result from this reduced feed.
-    const auto known=selected.empty()?std::string(app_version):selected.front().version;
-    const bool newer=SemVersion::parse(version).compare(SemVersion::parse(known))>0;
-    if(!newer&&(authoritative||!selected.empty()))continue;
-    const bool manual=channel=="stable"||newer;
-    patch({{"phase",manual?"manual_check":"up_to_date"},{"metadata_only",true},{"latest",version},{"release_page","https://github.com/zhangchengxuv/PulseTrace/releases/tag/v"+version}});return;
-   }
-  }
-  if(selected.empty()){patch({{"phase","up_to_date"}});return;}
-  const auto a=selected.front();{std::lock_guard lock(mutex_);candidates_=std::move(selected);}patch({{"phase","available"},{"latest",a.version},{"notes",a.notes},{"size",a.size},{"sha256",a.sha256},{"source",a.source}});
- });
-}
-void UpdateService::download(){
- std::vector<UpdateAsset> selected;{std::lock_guard lock(mutex_);selected=candidates_;}if(selected.empty())throw std::runtime_error("Check updates first");
- start([this,selected]{patch({{"phase","downloading"},{"received",0},{"downloaded",false},{"can_install",false}});
-  std::filesystem::create_directories(data_/"updates");std::string errors;
-  for(const auto &a:selected){if(cancelled_)throw std::runtime_error("Update cancelled");const auto partial=data_/"updates"/(a.name+".part");
-   try{if(std::filesystem::space(data_/"updates").available<a.size+16*1024*1024)throw std::runtime_error("Insufficient disk space");std::ofstream out(partial,std::ios::binary|std::ios::trunc);if(!out)throw std::runtime_error("Cannot create download file");std::uint64_t n=0;ULONGLONG last=0;read(a.url,a.size,[&](const char *s,std::size_t length){out.write(s,static_cast<std::streamsize>(length));if(!out)throw std::runtime_error("Download write failed");n+=length;if(GetTickCount64()-last>200){patch({{"received",n},{"size",a.size},{"source",a.source}});last=GetTickCount64();}});out.close();if(!out||n!=a.size||sha256_file(partial)!=a.sha256||!pe64(partial))throw std::runtime_error("Installer size/hash/PE64 validation failed");
-    const auto final=data_/"updates"/a.name;if(!MoveFileExW(partial.c_str(),final.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))throw std::runtime_error("Cannot finalize installer download");const bool trusted=trusted_installer(final,PULSETRACE_PUBLISHER_SHA256);
-    {std::lock_guard lock(mutex_);installer_=final;}patch({{"phase",trusted?"ready":"manual_install"},{"received",n},{"downloaded",true},{"can_install",trusted},{"identity",trusted?"pinned_authenticode":"publisher_not_verified"}});return;
-   }catch(const std::exception &e){std::error_code ignored;std::filesystem::remove(partial,ignored);errors+=a.source+": "+e.what()+"; ";if(cancelled_)break;}
-  }throw std::runtime_error(errors.empty()?"No matching download source":errors);
- });
-}
-std::filesystem::path UpdateService::verified_installer()const{std::filesystem::path file;std::string digest;{std::lock_guard lock(mutex_);if(!state_.value("can_install",false)||state_.value("busy",false)||candidates_.empty())throw std::runtime_error("Publisher identity is not verified; manual installation required");file=installer_;digest=candidates_.front().sha256;}if(sha256_file(file)!=digest||!trusted_installer(file,PULSETRACE_PUBLISHER_SHA256))throw std::runtime_error("Installer changed or publisher verification failed");return file;}
-std::string UpdateService::release_page()const{std::lock_guard lock(mutex_);return candidates_.empty()?state_.value("release_page",std::string("https://github.com/zhangchengxuv/PulseTrace/releases")):candidates_.front().page;}
+struct UpdateService::Impl {
+ std::filesystem::path root;Transport transport;std::atomic<bool> cancelled{false};void* handle{};
+ Impl(std::filesystem::path path,Transport network):root(std::move(path)),transport(std::move(network)){
+  const auto native=root.native();const auto params=Json{{"version",app_version},{"pin",PULSETRACE_PUBLISHER_SHA256},{"native_transport",!transport}}.dump();
+  handle=pt_update_service_new(reinterpret_cast<const std::uint16_t*>(native.data()),native.size(),reinterpret_cast<const std::uint8_t*>(params.data()),params.size(),this,foreign);
+  if(!handle)throw std::runtime_error("Rust update service unavailable");
+ }
+ ~Impl(){cancelled=true;if(handle)pt_update_service_delete(handle);}
+ static void foreign(const std::uint8_t* bytes,std::size_t length,void* context,UpdateChunk sink,void* sink_context,UpdateReply reply,void* reply_context)noexcept{
+  try{auto& self=*static_cast<Impl*>(context);const auto p=Json::parse(bytes,bytes+length);const auto operation=p.at("operation").get<std::string>();
+   if(operation=="begin")self.cancelled=false;
+   else if(operation=="cancel")self.cancelled=true;
+   else if(operation=="read"){
+    if(!self.transport)throw std::runtime_error("Update transport unavailable");
+    self.transport(p.at("url"),p.at("limit"),self.cancelled,[&](const char* bytes,std::size_t size){if(!sink(reinterpret_cast<const std::uint8_t*>(bytes),size,sink_context))throw std::runtime_error("Update transport sink failed");});
+   }else throw std::runtime_error("Invalid update transport operation");
+   reply(true,nullptr,0,reply_context);
+  }catch(const std::exception& error){const std::string message=error.what();reply(false,reinterpret_cast<const std::uint8_t*>(message.data()),message.size(),reply_context);}
+  catch(...){constexpr char message[]="Update transport failed";reply(false,reinterpret_cast<const std::uint8_t*>(message),sizeof(message)-1,reply_context);}
+ }
+ Json call(const char* operation,Json params=Json::object())const{
+  struct Reply{bool ok{};std::string bytes;std::exception_ptr failure;} reply;const auto request=Json{{"operation",operation},{"params",std::move(params)}}.dump();
+  pt_update_service_call(handle,reinterpret_cast<const std::uint8_t*>(request.data()),request.size(),
+   [](bool ok,const std::uint8_t* bytes,std::size_t size,void* context)noexcept{auto& reply=*static_cast<Reply*>(context);try{reply.ok=ok;reply.bytes.assign(reinterpret_cast<const char*>(bytes),size);}catch(...){reply.failure=std::current_exception();}},&reply);
+  if(reply.failure)std::rethrow_exception(reply.failure);
+  if(!reply.ok)throw std::runtime_error(reply.bytes);
+  return Json::parse(reply.bytes);
+ }
+};
+UpdateService::UpdateService(std::filesystem::path data,Transport transport):impl_(std::make_unique<Impl>(std::move(data),std::move(transport))){}
+UpdateService::~UpdateService()=default;
+Json UpdateService::status()const{return impl_->call("status");}
+void UpdateService::check(std::string channel,std::string source){if((channel!="stable"&&channel!="preview")||(source!="auto"&&source!="github"&&source!="gitee"))throw std::invalid_argument("Invalid update source/channel");impl_->call("check",{{"channel",channel},{"source",source}});}
+void UpdateService::download(){impl_->call("download");}
+void UpdateService::cancel(){impl_->cancelled=true;impl_->call("cancel");}
+std::filesystem::path UpdateService::verified_installer()const{const auto name=impl_->call("verified_installer").get<std::string>();return impl_->root/"updates"/std::filesystem::path(std::u8string(name.begin(),name.end()));}
+std::string UpdateService::release_page()const{return impl_->call("release_page").get<std::string>();}
 }

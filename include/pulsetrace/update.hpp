@@ -3,6 +3,7 @@
 #include <atomic>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -28,6 +29,7 @@ std::string sha256_file(const std::filesystem::path &file);
 bool trusted_installer(const std::filesystem::path &file, const std::string &publisher_sha256);
 class UpdateService {
   public:
+    // GitHub and Gitee may call the injected transport concurrently.
     using Transport=std::function<void(const std::string&,std::uint64_t,const std::atomic<bool>&,const std::function<void(const char*,std::size_t)>&)>;
     explicit UpdateService(std::filesystem::path data,Transport transport={});
     ~UpdateService();
@@ -38,16 +40,7 @@ class UpdateService {
     std::filesystem::path verified_installer() const;
     std::string release_page() const;
   private:
-    void start(std::function<void()> work);
-    void patch(Json values);
-    void read(const std::string &url,std::uint64_t limit,const std::function<void(const char*,std::size_t)> &sink);
-    std::string fetch(const std::string &url,const std::atomic<bool> &,std::uint64_t limit=2*1024*1024);
-    Transport transport_;
-    std::filesystem::path data_, installer_;
-    mutable std::mutex mutex_;
-    Json state_;
-    std::vector<UpdateAsset> candidates_;
-    std::atomic<bool> cancelled_{false};
-    std::thread worker_;
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
 };
 }

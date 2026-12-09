@@ -5,6 +5,85 @@
 use crate::{keyboard, mouse, packet};
 use std::slice;
 
+#[cfg(all(windows, feature = "sqlite"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_update_service_new(
+    path: *const u16,
+    path_len: usize,
+    request: *const u8,
+    request_len: usize,
+    context: *mut std::ffi::c_void,
+    callback: crate::update_service::Callback,
+) -> *mut crate::update_service::Service {
+    use std::{ffi::OsString, os::windows::ffi::OsStringExt, path::PathBuf};
+    // SAFETY: caller lends native UTF-16 path and JSON for construction. The
+    // foreign context remains owned until deletion has joined every Rust worker.
+    let (path, request) = unsafe {
+        (
+            if path_len == 0 {
+                &[]
+            } else {
+                slice::from_raw_parts(path, path_len)
+            },
+            slice::from_raw_parts(request, request_len),
+        )
+    };
+    let Ok(p) = serde_json::from_slice::<serde_json::Value>(request) else {
+        return std::ptr::null_mut();
+    };
+    let (Some(version), Some(pin)) = (p["version"].as_str(), p["pin"].as_str()) else {
+        return std::ptr::null_mut();
+    };
+    Box::into_raw(Box::new(crate::update_service::Service::new(
+        PathBuf::from(OsString::from_wide(path)),
+        version.into(),
+        pin.as_bytes().to_vec(),
+        p["native_transport"] == true,
+        Some(crate::update_service::Foreign {
+            context: context as usize,
+            callback,
+        }),
+    )))
+}
+#[cfg(all(windows, feature = "sqlite"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_update_service_delete(service: *mut crate::update_service::Service) {
+    if !service.is_null() {
+        // SAFETY: owner returns the unique handle after final public API use;
+        // Drop cancels and joins before foreign callbacks may be destroyed.
+        drop(unsafe { Box::from_raw(service) });
+    }
+}
+#[cfg(all(windows, feature = "sqlite"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_update_service_call(
+    service: *const crate::update_service::Service,
+    request: *const u8,
+    len: usize,
+    callback: unsafe extern "C" fn(bool, *const u8, usize, *mut std::ffi::c_void),
+    context: *mut std::ffi::c_void,
+) {
+    let result = (|| -> crate::models::Answer {
+        // SAFETY: caller retains service/input for this call. Shared service
+        // methods synchronize all worker, cancellation and status operations.
+        let (service, request) = unsafe { (service.as_ref(), slice::from_raw_parts(request, len)) };
+        let service = service.ok_or("Update service unavailable")?;
+        let p: serde_json::Value = serde_json::from_slice(request).map_err(|e| e.to_string())?;
+        service.command(
+            p["operation"]
+                .as_str()
+                .ok_or("Invalid update service operation")?,
+            &p["params"],
+        )
+    })();
+    let (ok, value) = match result {
+        Ok(value) => (true, value.to_string()),
+        Err(error) => (false, error),
+    };
+    // SAFETY: noexcept callback copies the borrowed result synchronously.
+    unsafe { callback(ok, value.as_ptr(), value.len(), context) };
+}
+
 #[cfg(all(windows, feature = "native-windows"))]
 #[unsafe(no_mangle)]
 unsafe extern "C" fn pt_update_receive(
