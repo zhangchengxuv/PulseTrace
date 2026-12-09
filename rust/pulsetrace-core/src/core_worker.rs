@@ -1,6 +1,5 @@
 //! Persistence/recovery scheduling and RPC queue execution on the core worker.
 use crate::{
-    cloud_service::Foreign,
     core_logic::{self, Backend},
     database::Database,
     models::Answer,
@@ -15,6 +14,9 @@ use std::{
     path::{Path, PathBuf},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
+pub(crate) trait WorkerHost {
+    fn call(&mut self, operation: &str, params: &Value) -> Answer;
+}
 fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -44,8 +46,8 @@ fn key(r: &Value) -> Result<String, String> {
     }
     Ok(json!(key).to_string())
 }
-struct Worker {
-    host: Foreign,
+struct Worker<H> {
+    host: H,
     directory: PathBuf,
     db: Option<Database>,
     monthly: Option<Monthly>,
@@ -66,7 +68,7 @@ struct Worker {
     archive_recover: bool,
     retry_blocked: bool,
 }
-impl Backend for Worker {
+impl<H: WorkerHost> Backend for Worker<H> {
     fn db(&mut self, op: &str, p: &Value) -> Answer {
         self.db
             .as_mut()
@@ -86,11 +88,10 @@ impl Backend for Worker {
             .call(op, p)
     }
     fn host(&mut self, op: &str, p: &Value) -> Answer {
-        let (_, bytes) = self.host.call(json!({"operation":op,"params":p}), &[])?;
-        serde_json::from_slice(&bytes).map_err(|e| e.to_string())
+        self.host.call(op, p)
     }
 }
-impl Worker {
+impl<H: WorkerHost> Worker<H> {
     fn publish(&mut self, patch: Value, unsaved: Value) -> Result<(), String> {
         self.host("worker_publish", &json!({"patch":patch,"unsaved":unsaved}))?;
         Ok(())
@@ -434,7 +435,7 @@ impl Worker {
         Ok(())
     }
 }
-pub fn run(directory: PathBuf, host: Foreign) {
+pub(crate) fn run<H: WorkerHost>(directory: PathBuf, host: H) {
     let time = Instant::now();
     let before = time.checked_sub(Duration::from_secs(3600)).unwrap_or(time);
     let mut worker = Worker {

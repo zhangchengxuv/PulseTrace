@@ -27,6 +27,8 @@ mod collector_protocol;
 mod collector_security;
 #[cfg(all(windows, feature = "sqlite"))]
 mod core_logic;
+#[cfg(all(windows, feature = "sqlite"))]
+mod core_service;
 mod core_view;
 #[cfg(all(windows, feature = "sqlite"))]
 mod core_worker;

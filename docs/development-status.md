@@ -1,5 +1,12 @@
 # PulseTrace 开发状态
 
+## Rust CoreService 线程与原生回调迁移（2026-12-09）
+
+- `CoreService` 的工作线程、Raw Input 输入线程、互斥锁／条件变量、原子采集门控、`CaptureWindow`、请求队列、异步回复生命周期管理、键鼠输入交接、校园网规则／快照、图标缓存、最终刷盘重试及全部原生采集器编排（网络观测、NDIS、排行／Mihomo、前台应用、SMTC 音乐、Raw Input）已迁入 Rust（`rust/pulsetrace-core/src/core_service.rs`）；`core_worker` 直接调用 Rust `WorkerHost`，不再经 C++ JSON 回调往返。C++ `CoreService` 仅保留不透明句柄与公共薄转发；UI、统计口径、schema 9 和配置格式未变。
+- 新增 2 项原生 Rust 单元覆盖启动／重复启动拒绝、启动前输入交接、4 线程并发状态／沉浸／校园网／RPC 读取、锁屏／休眠／准备退出／取消退出门控、幂等停止与未启动队列回调安全释放；原生 Rust 单元现为 **23** 项。`cargo fmt --all -- --check`、默认及 `--all-targets --all-features` Clippy（`-D warnings`）与 README 301 项通过。
+- Portable LLVM Release／Debug 已重建桌面程序及核心测试目标，分别通过独立运行时、Rust 单元、核心查询／输入交接对照、音乐／应用持久化、配置迁移、排行榜、故障恢复、云备份、校园网、核心网络与核心统计 CTest **13／13**；未改范围复用有效回归，未重跑全套 56 项。
+- 外部环境限制：当前命令会话无法访问 `Shell_TrayWnd`（`FindWindowW == 0`），两配置下的 `desktop_webview2_lifecycle` 实际完成了 WebView2 本地加载、JSON 桥接 ping、Zen Pulse 最小化停帧、PNG 截图和核心停止刷盘，仅在托盘恢复检查（`Tray recovery unavailable`）处因环境隔离失败；完整桌面托盘恢复需在可访问任务栏的交互会话复测。下一步继续迁移 `src/desktop/` 原生桌面层，没有新 Tag、Release 或公开安装包。
+
 ## Rust Raw Input 消息泵迁移（2026-12-09）
 
 - Windows 鼠标／键盘注册、隐藏窗口、消息泵、WTS 通知、设置／时间／电源变化、设备移除、周期校验和诊断已迁入 Rust；C++ 仅保留公共 API 与同步回调。沿用 INPUTSINK／DEVNOTIFY、不使用钩子或 NOLEGACY，热路径不引入分配、锁或 I/O，原始栈缓冲处理后逐字节清零。UI、统计口径和数据格式保持。

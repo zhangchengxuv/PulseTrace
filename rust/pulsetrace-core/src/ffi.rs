@@ -578,23 +578,206 @@ unsafe extern "C" fn pt_input_rows(
 
 #[cfg(all(windows, feature = "sqlite"))]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn pt_core_worker(
-    bytes: *const u8,
+unsafe extern "C" fn pt_core_service_new(
+    path: *const u16,
+    path_len: usize,
+    version: *const u8,
+    version_len: usize,
+    callback: unsafe extern "C" fn(bool, *const u8, usize, *mut std::ffi::c_void),
+    context: *mut std::ffi::c_void,
+) -> *mut crate::core_service::Service {
+    use std::{ffi::OsString, os::windows::ffi::OsStringExt, path::PathBuf};
+    let result = (|| -> Result<*mut crate::core_service::Service, String> {
+        // SAFETY: caller lends native UTF-16 path and UTF-8 version for this call.
+        let (path, version) = unsafe {
+            (
+                if path_len == 0 {
+                    &[]
+                } else {
+                    slice::from_raw_parts(path, path_len)
+                },
+                if version_len == 0 {
+                    &[]
+                } else {
+                    slice::from_raw_parts(version, version_len)
+                },
+            )
+        };
+        let version = std::str::from_utf8(version).map_err(|_| "Invalid version string")?;
+        let service =
+            crate::core_service::Service::new(PathBuf::from(OsString::from_wide(path)), version)?;
+        Ok(Box::into_raw(Box::new(service)))
+    })();
+    match result {
+        Ok(handle) => {
+            // SAFETY: noexcept callback records success without retaining pointers.
+            unsafe { callback(true, std::ptr::null(), 0, context) };
+            handle
+        }
+        Err(error) => {
+            // SAFETY: noexcept callback copies borrowed error text before returning.
+            unsafe { callback(false, error.as_ptr(), error.len(), context) };
+            std::ptr::null_mut()
+        }
+    }
+}
+
+#[cfg(all(windows, feature = "sqlite"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_core_service_delete(service: *mut crate::core_service::Service) {
+    if !service.is_null() {
+        // SAFETY: owner returns the unique handle after final public API use;
+        // Drop stops and joins both Rust threads before freeing shared state.
+        drop(unsafe { Box::from_raw(service) });
+    }
+}
+
+#[cfg(all(windows, feature = "sqlite"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_core_service_call(
+    service: *const crate::core_service::Service,
+    request: *const u8,
     len: usize,
-    host: crate::cloud_service::Callback,
+    callback: unsafe extern "C" fn(bool, *const u8, usize, *mut std::ffi::c_void),
     context: *mut std::ffi::c_void,
 ) {
-    // SAFETY: the native worker lends a UTF-8 data directory and retains its
-    // noexcept callback context until this entire synchronous worker returns.
-    let input = unsafe { slice::from_raw_parts(bytes, len) };
-    if let Ok(path) = std::str::from_utf8(input) {
-        crate::core_worker::run(
-            path.into(),
-            crate::cloud_service::Foreign {
-                context: context as usize,
-                callback: host,
-            },
-        );
+    let result = (|| -> crate::models::Answer {
+        // SAFETY: caller retains service and request bytes for this synchronous call.
+        let (service, request) = unsafe { (service.as_ref(), slice::from_raw_parts(request, len)) };
+        let service = service.ok_or("Core service unavailable")?;
+        let p: serde_json::Value = serde_json::from_slice(request).map_err(|e| e.to_string())?;
+        service.command(
+            p["operation"]
+                .as_str()
+                .ok_or("Invalid core service operation")?,
+            &p["params"],
+        )
+    })();
+    let (ok, value) = match result {
+        Ok(value) => (true, value.to_string()),
+        Err(error) => (false, error),
+    };
+    // SAFETY: noexcept callback copies borrowed result synchronously.
+    unsafe { callback(ok, value.as_ptr(), value.len(), context) };
+}
+
+#[cfg(all(windows, feature = "sqlite"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_core_service_request(
+    service: *const crate::core_service::Service,
+    campus_snapshot: bool,
+    request: *const u8,
+    len: usize,
+    reply_context: *mut std::ffi::c_void,
+    reply_invoke: unsafe extern "C" fn(*mut std::ffi::c_void, *const u8, usize),
+    reply_destroy: unsafe extern "C" fn(*mut std::ffi::c_void),
+    callback: unsafe extern "C" fn(bool, *const u8, usize, *mut std::ffi::c_void),
+    context: *mut std::ffi::c_void,
+) {
+    struct ForeignReply {
+        context: usize,
+        invoke: unsafe extern "C" fn(*mut std::ffi::c_void, *const u8, usize),
+        destroy: unsafe extern "C" fn(*mut std::ffi::c_void),
+    }
+    impl ForeignReply {
+        fn send(self, response: serde_json::Value) {
+            let bytes = response.to_string();
+            let context = self.context;
+            let invoke = self.invoke;
+            std::mem::forget(self);
+            // SAFETY: caller transferred heap ownership of reply_context; invoke
+            // runs the noexcept C++ callback and deletes reply_context exactly once.
+            unsafe {
+                invoke(
+                    context as *mut std::ffi::c_void,
+                    bytes.as_ptr(),
+                    bytes.len(),
+                )
+            };
+        }
+    }
+    impl Drop for ForeignReply {
+        fn drop(&mut self) {
+            // SAFETY: reply was never invoked; destroy frees reply_context once.
+            unsafe { (self.destroy)(self.context as *mut std::ffi::c_void) };
+        }
+    }
+    let foreign = ForeignReply {
+        context: reply_context as usize,
+        invoke: reply_invoke,
+        destroy: reply_destroy,
+    };
+    let result = (|| -> Result<(), String> {
+        // SAFETY: caller retains service and request bytes for this synchronous call.
+        let (service, request) = unsafe { (service.as_ref(), slice::from_raw_parts(request, len)) };
+        let service = service.ok_or("Core service unavailable")?;
+        let payload: serde_json::Value =
+            serde_json::from_slice(request).map_err(|e| e.to_string())?;
+        let reply: crate::core_service::Reply = Box::new(move |response| foreign.send(response));
+        if campus_snapshot {
+            service.save_campus_snapshot(payload, reply)
+        } else {
+            service.request(payload, reply)
+        }
+    })();
+    let (ok, error) = match result {
+        Ok(()) => (true, String::new()),
+        Err(error) => (false, error),
+    };
+    // SAFETY: noexcept callback copies borrowed status text synchronously.
+    unsafe { callback(ok, error.as_ptr(), error.len(), context) };
+}
+
+#[cfg(all(windows, feature = "sqlite"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_core_service_capture_enabled(
+    service: *const crate::core_service::Service,
+) -> bool {
+    // SAFETY: caller retains service handle while querying atomic capture state.
+    unsafe { service.as_ref() }.is_some_and(|s| s.capture_enabled())
+}
+
+#[cfg(all(windows, feature = "sqlite"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_core_service_notify(
+    service: *const crate::core_service::Service,
+    event: u32,
+    a: u64,
+    b: u64,
+    c: u64,
+) {
+    // SAFETY: caller retains service handle for this synchronous notification.
+    if let Some(service) = unsafe { service.as_ref() } {
+        service.notify(event, a, b, c);
+    }
+}
+
+#[cfg(all(windows, feature = "sqlite"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_core_service_keyboard(
+    service: *const crate::core_service::Service,
+    device: usize,
+    scan: u16,
+    flags: u16,
+    vk: u16,
+    minute: i64,
+) {
+    // SAFETY: caller retains service handle for this synchronous key event.
+    if let Some(service) = unsafe { service.as_ref() } {
+        service.on_keyboard(device, scan, flags, vk, minute);
+    }
+}
+
+#[cfg(all(windows, feature = "sqlite"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_core_service_on_tick(
+    service: *const crate::core_service::Service,
+    mouse: *const crate::input_state::State,
+) {
+    // SAFETY: caller retains service and mouse handles for this synchronous tick.
+    let pair = unsafe { (service.as_ref(), mouse.as_ref()) };
+    if let (Some(service), Some(crate::input_state::State::Mouse(mouse))) = pair {
+        service.on_tick(mouse);
     }
 }
 
