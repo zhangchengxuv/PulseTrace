@@ -205,7 +205,10 @@ fn validate(c: &Value) -> Result<(), String> {
         "Invalid campus price unit",
     )?;
     require(
-        matches!(text(c, "theme")?, "light" | "dark" | "system"),
+        matches!(
+            text(c, "theme")?,
+            "light" | "dark" | "system" | "glass" | "glass-light"
+        ),
         "Invalid theme",
     )?;
     require(

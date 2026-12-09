@@ -137,6 +137,58 @@ fn available(path: &Path) -> ResultOf<u64> {
         .map_err(|e| e.to_string())?;
     Ok(bytes)
 }
+
+fn installer_version_from_name(name: &str) -> Option<(&str, bool)> {
+    let lower = name.to_ascii_lowercase();
+    let is_part = lower.ends_with("-x64.exe.part");
+    let suffix_len = if is_part {
+        "-x64.exe.part".len()
+    } else if lower.ends_with("-x64.exe") {
+        "-x64.exe".len()
+    } else {
+        return None;
+    };
+    const PREFIX: &str = "pulsetrace-setup-v";
+    if !lower.starts_with(PREFIX) || name.len() <= PREFIX.len() + suffix_len {
+        return None;
+    }
+    Some((&name[PREFIX.len()..name.len() - suffix_len], is_part))
+}
+
+fn prune_old_installers(root: &Path, current_version: &str, keep_name: Option<&str>) {
+    let updates_dir = root.join("updates");
+    let Ok(entries) = fs::read_dir(&updates_dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if keep_name.is_some_and(|keep| keep.eq_ignore_ascii_case(name)) {
+            continue;
+        }
+        let Some((file_ver, is_part)) = installer_version_from_name(name) else {
+            continue;
+        };
+        let should_remove = if is_part {
+            true
+        } else if let Some(keep) = keep_name
+            && let Some((keep_ver, _)) = installer_version_from_name(keep)
+        {
+            compare(file_ver, keep_ver).is_ok_and(|c| c <= 0)
+                || compare(file_ver, current_version).is_ok_and(|c| c <= 0)
+        } else {
+            compare(file_ver, current_version).is_ok_and(|c| c <= 0)
+        };
+        if should_remove {
+            let _ = fs::remove_file(&path);
+        }
+    }
+}
 struct State {
     status: Value,
     candidates: Vec<Value>,
@@ -364,6 +416,7 @@ impl Shared {
             self.root.join("updates/last-check.json"),
             json!({"last_check_ms":timestamp}).to_string(),
         );
+        prune_old_installers(&self.root, &self.version, None);
         let authoritative = providers
             .iter()
             .any(|p| p["ok"] == true && p["metadata_only"] != true);
@@ -431,6 +484,7 @@ impl Shared {
                 let final_path = directory.join(name);
                 publish_file(&partial, &final_path, true)
                     .map_err(|_| "Cannot finalize installer download")?;
+                prune_old_installers(&self.root, &self.version, Some(name));
                 let trusted = update_security::trusted_installer(&final_path, &self.pin);
                 self.lock().installer = Some(name.into());
                 self.patch(json!({"phase":if trusted{"ready"}else{"manual_install"},"received":received,"downloaded":true,"can_install":trusted,"identity":if trusted{"pinned_authenticode"}else{"publisher_not_verified"}}));
@@ -470,6 +524,7 @@ impl Service {
         native: bool,
         foreign: Option<Foreign>,
     ) -> Self {
+        prune_old_installers(&root, &version, None);
         let timestamp = fs::read(root.join("updates/last-check.json"))
             .ok()
             .and_then(|b| document(&b).ok())
@@ -606,5 +661,46 @@ impl Service {
 impl Drop for Service {
     fn drop(&mut self) {
         self.stop();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prune_old_installers_removes_stale_and_keeps_newer() {
+        let dir =
+            std::env::temp_dir().join(format!("pulsetrace-prune-test-{}", std::process::id()));
+        let updates = dir.join("updates");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&updates).unwrap();
+        for name in [
+            "last-check.json",
+            "PulseTrace-Setup-v0.8.0-x64.exe",
+            "PulseTrace-Setup-v0.9.1-x64.exe",
+            "PulseTrace-Setup-v1.0.0-x64.exe",
+            "PulseTrace-Setup-v1.0.1-x64.exe",
+            "PulseTrace-Setup-v1.0.1-x64.exe.part",
+            "notes.txt",
+        ] {
+            fs::write(updates.join(name), b"stub").unwrap();
+        }
+
+        prune_old_installers(&dir, "1.0.0", None);
+
+        assert!(updates.join("last-check.json").exists());
+        assert!(updates.join("notes.txt").exists());
+        assert!(updates.join("PulseTrace-Setup-v1.0.1-x64.exe").exists());
+        assert!(!updates.join("PulseTrace-Setup-v0.8.0-x64.exe").exists());
+        assert!(!updates.join("PulseTrace-Setup-v0.9.1-x64.exe").exists());
+        assert!(!updates.join("PulseTrace-Setup-v1.0.0-x64.exe").exists());
+        assert!(
+            !updates
+                .join("PulseTrace-Setup-v1.0.1-x64.exe.part")
+                .exists()
+        );
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

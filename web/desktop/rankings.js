@@ -52,7 +52,32 @@ function drawRankingRows(){
  if(!result){list.replaceChildren(el('p',{class:'empty'},rankLabel('empty')));return;}
  const drawKey=JSON.stringify({result,kind:v.kind,source:v.source,family:v.family,sort:v.sort,limit:v.limit,search:v.search,offset:v.offset,locale:PulseI18n.locale,from:range.from,to:range.to});if(v.drawKey===drawKey&&list.childElementCount)return;v.drawKey=drawKey;
  const source=result.source||v.source,provider=result.status?.[source]||{},statusKey=!result.status?.monitoring?'paused':v.kind==='domain'&&!result.status?.domains_enabled?'disabled':provider.state||'disabled';
- status.replaceChildren(el('span',{},(source==='mihomo'?'Mihomo':rankLabel('windows'))+' · '+rankLabel('state_'+statusKey)),el('small',{},rankLabel(source==='mihomo'?'basis_mihomo':'basis_windows')));
+ const statusHead=el('div',{class:'ranking-status-head'},el('span',{},(source==='mihomo'?'Mihomo':rankLabel('windows'))+' · '+rankLabel('state_'+statusKey)));
+ if(statusKey==='disabled'){
+  const enableKey=v.kind==='domain'&&!result.status?.domains_enabled?'ranking_domains_enabled':source==='mihomo'?'ranking_mihomo_enabled':'ranking_windows_enabled';
+  const btnLabel=enableKey==='ranking_domains_enabled'?'enable_now_domains':enableKey==='ranking_mihomo_enabled'?'enable_now_mihomo':'enable_now_windows';
+  const btn=el('button',{type:'button',class:'secondary ranking-quick-enable',onclick:async()=>{
+   btn.disabled=true;
+   try{
+    const patch={[enableKey]:true};
+    await rpc('set_config',patch);
+    state.config={...state.config,...patch};
+    const boxes=v.root?.querySelectorAll('.ranking-config input[type=checkbox]');
+    const idx=enableKey==='ranking_windows_enabled'?0:enableKey==='ranking_mihomo_enabled'?1:2;
+    if(boxes&&boxes[idx])boxes[idx].checked=true;
+    v.drawKey='';
+    await refreshTrafficRankings();
+   }catch(e){error(e);btn.disabled=false;}
+  }},rankLabel(btnLabel));
+  statusHead.append(btn);
+ }else if(statusKey==='paused'){
+  const btn=el('button',{type:'button',class:'secondary ranking-quick-enable',onclick:async()=>{
+   btn.disabled=true;
+   try{await rpc('start_capture');v.drawKey='';await refresh(true);}catch(e){error(e);btn.disabled=false;}
+  }},rankLabel('start_monitoring'));
+  statusHead.append(btn);
+ }
+ status.replaceChildren(statusHead,el('small',{},rankLabel(source==='mihomo'?'basis_mihomo':'basis_windows')));
  if(result.status?.capacity_events)status.append(el('strong',{},rankLabel('quality_32')));
  const {rows:items,offset,matched,denominator,metric}=rankingSelection(result,v);v.offset=offset;list.replaceChildren();const extra=el('div');
  if(!items.length)list.append(el('p',{class:'empty'},v.kind==='domain'&&source!=='mihomo'?rankLabel('domain_source'):rankLabel('empty')));

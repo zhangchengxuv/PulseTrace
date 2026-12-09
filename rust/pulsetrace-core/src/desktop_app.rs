@@ -1532,11 +1532,15 @@ impl App {
         if m == WM_ACTIVATE || m == WM_SETTINGCHANGE {
             let s = rc.borrow();
             if let Some(web) = &s.web {
-                web.set_background(if web.ready() {
-                    s.caption.background()
-                } else {
-                    SPLASH_BG
-                });
+                let ready = web.ready();
+                web.set_background(
+                    if ready {
+                        s.caption.background()
+                    } else {
+                        SPLASH_BG
+                    },
+                    ready && s.caption.is_glass(),
+                );
                 web.post(&json!({"type": "appearance", "data": s.appearance()}));
             }
         }
@@ -1633,6 +1637,8 @@ impl App {
                     let starting = s.web.as_ref().is_none_or(|w| !w.ready());
                     let bg = if starting {
                         SPLASH_BG
+                    } else if s.caption.is_glass() {
+                        0x0000_0000
                     } else {
                         s.caption.background()
                     };
@@ -1734,6 +1740,26 @@ impl App {
                         }
                         if let Some(lang) = resp.json["data"]["language"].as_str() {
                             set_ui_language(lang);
+                        }
+                        if let Some(theme) = resp.json["data"]["theme"]
+                            .as_str()
+                            .or_else(|| resp.json["data"]["config"]["theme"].as_str())
+                        {
+                            s.caption.theme(theme);
+                            if s.caption.consume_changed()
+                                && let Some(web) = &s.web
+                            {
+                                let ready = web.ready();
+                                web.set_background(
+                                    if ready {
+                                        s.caption.background()
+                                    } else {
+                                        SPLASH_BG
+                                    },
+                                    ready && s.caption.is_glass(),
+                                );
+                                web.post(&json!({"type": "appearance", "data": s.appearance()}));
+                            }
                         }
                         if resp.json["data"].get("config").is_some() {
                             resp.json["data"]["appearance"] = s.appearance();
@@ -1989,11 +2015,15 @@ impl App {
         if s.caption.consume_changed()
             && let Some(web) = &s.web
         {
-            web.set_background(if web.ready() {
-                s.caption.background()
-            } else {
-                SPLASH_BG
-            });
+            let ready = web.ready();
+            web.set_background(
+                if ready {
+                    s.caption.background()
+                } else {
+                    SPLASH_BG
+                },
+                ready && s.caption.is_glass(),
+            );
             web.post(&json!({"type": "appearance", "data": s.appearance()}));
         }
         if s.core_seconds > 0
@@ -2849,7 +2879,8 @@ fn run_app(instance: HINSTANCE, options: &Options) -> Result<i32, (&'static str,
             }
         }),
     );
-    web.set_background(SPLASH_BG);
+    let initial_glass = rc.borrow().caption.is_glass();
+    web.set_background(SPLASH_BG, initial_glass);
     {
         let mut s = rc.borrow_mut();
         s.web = Some(web);

@@ -41,12 +41,21 @@ fn trusted(source: &str) -> bool {
     source.starts_with(TRUSTED_ORIGIN)
 }
 
-fn color_from_rgb(rgb: u32) -> CoreWebView2Color {
-    CoreWebView2Color {
-        a: 255,
-        r: (rgb & 0xFF) as u8,
-        g: ((rgb >> 8) & 0xFF) as u8,
-        b: ((rgb >> 16) & 0xFF) as u8,
+fn color_for_bg(rgb: u32, transparent: bool) -> CoreWebView2Color {
+    if transparent {
+        CoreWebView2Color {
+            a: 0,
+            r: 0,
+            g: 0,
+            b: 0,
+        }
+    } else {
+        CoreWebView2Color {
+            a: 255,
+            r: (rgb & 0xFF) as u8,
+            g: ((rgb >> 8) & 0xFF) as u8,
+            b: ((rgb >> 16) & 0xFF) as u8,
+        }
     }
 }
 
@@ -71,6 +80,7 @@ struct Inner {
     fullscreen_layout: bool,
     browser_pid: u32,
     background: u32,
+    transparent: bool,
 }
 
 impl Inner {
@@ -113,14 +123,15 @@ impl Inner {
         }
     }
 
-    fn set_background(&mut self, rgb: u32) {
+    fn set_background(&mut self, rgb: u32, transparent: bool) {
         self.background = rgb;
+        self.transparent = transparent;
         if let Some(ctrl) = &self.controller
             && let Some(c2) = ctrl.query_interface(&IID_CTRL2)
         {
             // SAFETY: live ICoreWebView2Controller2 on UI STA thread.
             unsafe {
-                let _ = ctrl2_put_bg_color(&c2, color_from_rgb(rgb));
+                let _ = ctrl2_put_bg_color(&c2, color_for_bg(rgb, transparent));
             }
         }
     }
@@ -391,6 +402,7 @@ impl WebViewHost {
                 fullscreen_layout: false,
                 browser_pid: 0,
                 background: 0x0014_1211,
+                transparent: false,
             })),
         }
     }
@@ -478,7 +490,7 @@ impl WebViewHost {
                 let Some(rc) = weak.upgrade() else {
                     return S_OK;
                 };
-                let (env_ptr, bg) = {
+                let (env_ptr, bg, transparent) = {
                     let mut s = rc.borrow_mut();
                     if s.generation != g {
                         return S_OK;
@@ -528,10 +540,11 @@ impl WebViewHost {
                     }
                     s.env5 = env5;
                     let bg = s.background;
+                    let transparent = s.transparent;
                     // SAFETY: retain temporary COM ref for controller creation outside borrow.
                     let retained = unsafe { ComPtr::retain(env.as_ptr()) }.unwrap();
                     s.env = Some(env);
-                    (retained, bg)
+                    (retained, bg, transparent)
                 };
                 let weak_ctrl = Rc::downgrade(&rc);
                 let ctrl_handler = com_handler2::<HRESULT, *mut c_void, _>(
@@ -574,7 +587,8 @@ impl WebViewHost {
                             let view_res = unsafe { ctrl_get_webview(&ctrl) };
                             s2.controller = Some(ctrl);
                             let cur_bg = s2.background;
-                            s2.set_background(cur_bg);
+                            let cur_trans = s2.transparent;
+                            s2.set_background(cur_bg, cur_trans);
                             match view_res {
                                 Ok(v) => {
                                     s2.view = Some(v);
@@ -600,7 +614,7 @@ impl WebViewHost {
                         if let Some(o3) = opts.query_interface(&IID_OPTS3) {
                             // SAFETY: sets initial WebView2 background before controller creation.
                             unsafe {
-                                let _ = opts3_put_bg_color(&o3, color_from_rgb(bg));
+                                let _ = opts3_put_bg_color(&o3, color_for_bg(bg, transparent));
                             }
                         }
                         // SAFETY: creates controller with options.
@@ -665,8 +679,8 @@ impl WebViewHost {
             .is_some_and(|c| unsafe { ctrl_put_zoom(c, zoom) }.is_ok())
     }
 
-    pub(crate) fn set_background(&self, rgb: u32) {
-        self.inner.borrow_mut().set_background(rgb);
+    pub(crate) fn set_background(&self, rgb: u32, transparent: bool) {
+        self.inner.borrow_mut().set_background(rgb, transparent);
     }
 
     pub(crate) fn set_visible(&self, visible: bool) {

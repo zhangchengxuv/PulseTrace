@@ -1,5 +1,12 @@
 # PulseTrace 开发状态
 
+## 旧安装包清理、流量排行快捷启用与亚克力毛玻璃主题（2026-12-09）
+
+- **旧安装包自动清理**：`update_service.rs` 在启动初始化、检查更新及新安装包下载完成后自动清理 `data/updates/` 下版本号 `<= 当前版本` 的历史 `PulseTrace-Setup-v*-x64.exe` 与残留 `.part` 文件，保留 `last-check.json` 及更新版本安装包；新增原生 Rust 单元测试（现共 **24** 项）。
+- **流量使用排行快捷启用**：在网络页流量排行状态栏为「未启用」与「已暂停」状态增加一键启用按钮（Windows 进程 ETW／Mihomo／域名排行／开始监测），点击后同步更新配置与折叠表单复选框并立即刷新，避免被折叠配置隐藏。
+- **原生亚克力毛玻璃主题**：`settings.rs`、`desktop_caption.rs`、`desktop_webview.rs` 与 `desktop_app.rs` 新增 `glass`（深色毛玻璃）与 `glass-light`（浅色毛玻璃）主题。通过 `DwmExtendFrameIntoClientArea(-1)`、`DWMWA_CAPTION_COLOR = DWMWA_COLOR_NONE`、`DWMWA_SYSTEMBACKDROP_TYPE = DWMSBT_TRANSIENTWINDOW`（Win10 回退 `SetWindowCompositionAttribute` 亚克力）及 WebView2 透明背景（`alpha=0`），实现顶部原生最小化／最大化（Snap Layout）／关闭按钮与半透明应用主体无缝一体化；系统关闭透明效果或开启高对比度时自动回退至不透明主题。
+- **验证**：`node tools/generate-locales.cjs`（988 项双语资源）、`cargo fmt`、`cargo clippy --all-targets --all-features -- -D warnings` 零告警、Release 重建及 `rust_core_unit_tests`、`navigation_atomic_replacement`、`frontend_local_asset_loading`、`bilingual_resource_coverage`、`database_config_upgrade_backup`、`rankings_model_database_loopback`（6／6）通过；真实 Windows 11/10 桌面透明合成观感待用户在交互桌面实机确认。本次未创建新 Tag 或 Release。
+
 ## v1.0.0 发版准备与封包（2026-12-09）
 
 - 将单一版本源 `cmake/version.cmake` 升至 `1.0.0`，新增双语发布说明 `docs/releases/v1.0.0.md`，并更新 `README.md` 与 `README_EN.md` 的版本链接和技术栈说明。
