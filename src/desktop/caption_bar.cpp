@@ -1,103 +1,109 @@
 #include "pulsetrace/desktop/caption_bar.hpp"
-#include <dwmapi.h>
-#include <gdiplus.h>
-#include <windowsx.h>
-#include <algorithm>
-#include <vector>
+#include "pulsetrace/protocol.hpp"
+#include <cstdint>
+#include <string>
+
 namespace pulsetrace {
+namespace {
+extern "C" {
+void *pt_caption_new() noexcept;
+void pt_caption_delete(void *) noexcept;
+bool pt_caption_message(void *, std::uint32_t, std::uintptr_t, std::intptr_t,
+                        std::intptr_t *) noexcept;
+void pt_caption_call(void *, const std::uint8_t *, std::size_t,
+                     void (*)(bool, const std::uint8_t *, std::size_t, void *), void *);
+}
+struct Reply {
+    bool ok{};
+    std::string payload;
+};
+void receive(bool ok, const std::uint8_t *b, std::size_t n, void *ctx) noexcept {
+    auto &r = *static_cast<Reply *>(ctx);
+    r.ok = ok;
+    if (b && n)
+        r.payload.assign(reinterpret_cast<const char *>(b), n);
+}
+std::string to_utf8(const std::wstring &w) {
+    if (w.empty())
+        return {};
+    int len = WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), nullptr, 0,
+                                  nullptr, nullptr);
+    std::string out(static_cast<std::size_t>(len), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), out.data(), len, nullptr,
+                        nullptr);
+    return out;
+}
+Json call_bar(void *handle, const Json &req) {
+    const auto text = req.dump();
+    Reply reply;
+    pt_caption_call(handle, reinterpret_cast<const std::uint8_t *>(text.data()), text.size(),
+                    receive, &reply);
+    return reply.ok && !reply.payload.empty() ? Json::parse(reply.payload) : Json();
+}
+} // namespace
+
+CaptionBar::CaptionBar() : handle_(pt_caption_new()) { sync(); }
+CaptionBar::~CaptionBar() {
+    if (handle_) {
+        pt_caption_delete(handle_);
+        handle_ = nullptr;
+    }
+}
+void CaptionBar::sync() const {
+    const auto st = call_bar(handle_, {{"op", "state"}});
+    if (!st.is_object())
+        return;
+    dark_ = st.value("dark", true);
+    active_ = st.value("active", true);
+    transparent_ = st.value("transparency", true);
+    reduced_motion_ = st.value("reduced_motion", false);
+    bg_ = static_cast<COLORREF>(st.value("background", 0u));
+    fg_ = static_cast<COLORREF>(st.value("foreground", 0u));
+    capture_diagnostic_ = st.value("diagnostic", std::string());
+}
 int CaptionBar::height() const { return 0; }
-void CaptionBar::create(HWND window,HINSTANCE instance){
-    window_=window;instance_=instance;
-    // Keep WS_CAPTION/THICKFRAME/MAXIMIZEBOX. Windows draws and hits the real buttons.
-    const MARGINS margin{0,0,1,0};
-    DwmExtendFrameIntoClientArea(window_,&margin);
-    theme("system");apply_attributes();
+void CaptionBar::layout() {}
+void CaptionBar::paint(HDC) {}
+void CaptionBar::create(HWND window, HINSTANCE) {
+    call_bar(handle_, {{"op", "create"}, {"window", reinterpret_cast<std::uintptr_t>(window)}});
+    sync();
 }
-void CaptionBar::apply_attributes(){
-    if(!window_)return;
-    BOOL dark=dark_&&!high_contrast_;
-    DwmSetWindowAttribute(window_,static_cast<DWMWINDOWATTRIBUTE>(20),&dark,sizeof(dark));
-    const DWORD rounded=2; // DWMWCP_ROUND; unsupported versions return E_INVALIDARG.
-    DwmSetWindowAttribute(window_,static_cast<DWMWINDOWATTRIBUTE>(33),&rounded,sizeof(rounded));
-    const COLORREF bg=background(),fg=high_contrast_?GetSysColor(COLOR_WINDOWTEXT):active_?foreground():dark_?RGB(151,177,199):RGB(98,104,129);
-    DwmSetWindowAttribute(window_,static_cast<DWMWINDOWATTRIBUTE>(35),&bg,sizeof(bg));
-    DwmSetWindowAttribute(window_,static_cast<DWMWINDOWATTRIBUTE>(36),&fg,sizeof(fg));
-    const COLORREF border=high_contrast_?GetSysColor(COLOR_WINDOWFRAME):0xFFFFFFFE;
-    DwmSetWindowAttribute(window_,static_cast<DWMWINDOWATTRIBUTE>(34),&border,sizeof(border));
-    // This requests a system backdrop; opaque WebView content does not expose Mica.
-    const DWORD backdrop=transparent_&&!high_contrast_?2:1;
-    const auto hr=DwmSetWindowAttribute(window_,static_cast<DWMWINDOWATTRIBUTE>(38),&backdrop,sizeof(backdrop));
-    capture_diagnostic_="Native DWM caption; round requested; backdrop HRESULT="+std::to_string(static_cast<unsigned long>(hr));
-    changed_=true;InvalidateRect(window_,nullptr,TRUE);
+void CaptionBar::theme(const std::string &setting) {
+    call_bar(handle_, {{"op", "theme"}, {"setting", setting}});
+    sync();
 }
-void CaptionBar::theme(const std::string &setting){
-    if(setting_==setting&&!preferences_dirty_)return;
-    preferences_dirty_=false;
-    DWORD light=1,transparent=1,size=sizeof(DWORD);
-    const wchar_t *key=L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
-    RegGetValueW(HKEY_CURRENT_USER,key,L"AppsUseLightTheme",RRF_RT_REG_DWORD,nullptr,&light,&size);
-    size=sizeof(DWORD);RegGetValueW(HKEY_CURRENT_USER,key,L"EnableTransparency",RRF_RT_REG_DWORD,nullptr,&transparent,&size);
-    HIGHCONTRASTW contrast{};contrast.cbSize=sizeof(contrast);
-    SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(contrast),&contrast,0);
-    BOOL animation=TRUE;SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION,0,&animation,0);
-    const bool dark=setting=="dark"||(setting=="system"&&!light),hc=(contrast.dwFlags&HCF_HIGHCONTRASTON)!=0;
-    const bool glass=transparent&&!hc,motion=!animation;
-    if(setting_==setting&&dark_==dark&&transparent_==glass&&reduced_motion_==motion&&high_contrast_==hc)return;
-    setting_=setting;dark_=dark;transparent_=glass;reduced_motion_=motion;high_contrast_=hc;apply_attributes();
+bool CaptionBar::message(UINT m, WPARAM w, LPARAM l, LRESULT &result) {
+    std::intptr_t out = 0;
+    const bool handled = pt_caption_message(handle_, m, w, l, &out);
+    if (m == WM_ACTIVATE || m == WM_SETTINGCHANGE || m == WM_THEMECHANGED || m == WM_DPICHANGED)
+        sync();
+    if (handled)
+        result = static_cast<LRESULT>(out);
+    return handled;
 }
-void CaptionBar::layout(){}
-void CaptionBar::paint(HDC){}
-POINT CaptionBar::caption_point() const{
-    RECT r{};GetWindowRect(window_,&r);const auto dpi=GetDpiForWindow(window_);
-    return {r.left+MulDiv(110,dpi,96),r.top+GetSystemMetricsForDpi(SM_CYSIZEFRAME,dpi)+GetSystemMetricsForDpi(SM_CYCAPTION,dpi)/2};
+POINT CaptionBar::caption_point() const {
+    const auto pt = call_bar(handle_, {{"op", "caption_point"}});
+    return pt.is_array() && pt.size() == 2 ? POINT{pt[0].get<LONG>(), pt[1].get<LONG>()} : POINT{};
 }
-POINT CaptionBar::maximize_point() const{
-    RECT buttons{},window{};GetWindowRect(window_,&window);
-    if(SUCCEEDED(DwmGetWindowAttribute(window_,static_cast<DWMWINDOWATTRIBUTE>(5),&buttons,sizeof(buttons)))&&buttons.right>buttons.left){
-        // Probe the actual native strip: DWM may include reserved spacing in this rectangle.
-        const int y=window.top+(buttons.top+buttons.bottom)/2;
-        int left=-1,right=-1;
-        for(int x=window.left+buttons.left;x<window.left+buttons.right;++x)
-            if(SendMessageW(window_,WM_NCHITTEST,0,MAKELPARAM(x,y))==HTMAXBUTTON){if(left<0)left=x;right=x;}
-        if(left>=0)return {(left+right)/2,y};
-    }
-    // TITLEBARINFOEX provides the actual native maximize rectangle, also at non-100% DPI.
-    TITLEBARINFOEX info{};info.cbSize=sizeof(info);SendMessageW(window_,WM_GETTITLEBARINFOEX,0,reinterpret_cast<LPARAM>(&info));
-    const auto &r=info.rgrect[3];return {(r.left+r.right)/2,(r.top+r.bottom)/2};
+POINT CaptionBar::maximize_point() const {
+    const auto pt = call_bar(handle_, {{"op", "maximize_point"}});
+    return pt.is_array() && pt.size() == 2 ? POINT{pt[0].get<LONG>(), pt[1].get<LONG>()} : POINT{};
 }
-bool CaptionBar::message(UINT m,WPARAM w,LPARAM l,LRESULT &result){
-    if(!window_)return false;
-    if(m==WM_ACTIVATE){active_=LOWORD(w)!=WA_INACTIVE;apply_attributes();}
-    if(m==WM_SETTINGCHANGE||m==WM_THEMECHANGED){preferences_dirty_=true;theme(setting_);}
-    if(m==WM_DPICHANGED)apply_attributes();
-    if(m==WM_NCHITTEST){
-        LRESULT hit{};
-        if(DwmDefWindowProc(window_,m,w,l,&hit)){result=hit;return true;}
-        // DefWindowProc performs the native caption/maximize/frame hit test if DWM declines.
-    }
-    return false;
+bool CaptionBar::consume_changed() {
+    return call_bar(handle_, {{"op", "consume_changed"}}).get<bool>();
 }
-bool CaptionBar::capture_frame(const std::filesystem::path &page,const std::filesystem::path &output){
-    Gdiplus::GdiplusStartupInput input;ULONG_PTR token{};
-    if(Gdiplus::GdiplusStartup(&token,&input,nullptr)!=Gdiplus::Ok)return false;
-    bool ok=false;
-    {
-        RECT outer{},client{};GetWindowRect(window_,&outer);GetClientRect(window_,&client);
-        POINT origin{0,0};ClientToScreen(window_,&origin);
-        auto dc=GetWindowDC(window_),memory=CreateCompatibleDC(dc);
-        auto bitmap=CreateCompatibleBitmap(dc,outer.right-outer.left,outer.bottom-outer.top);auto old=SelectObject(memory,bitmap);
-        const bool printed=PrintWindow(window_,memory,2)!=FALSE;
-        SelectObject(memory,old);DeleteDC(memory);ReleaseDC(window_,dc);
-        if(printed){
-            Gdiplus::Bitmap native(bitmap,nullptr),web(page.c_str());bool drawn=false;
-            {Gdiplus::Graphics g(&native);drawn=web.GetLastStatus()==Gdiplus::Ok&&g.DrawImage(&web,static_cast<int>(origin.x-outer.left),static_cast<int>(origin.y-outer.top),static_cast<int>(web.GetWidth()),static_cast<int>(web.GetHeight()))==Gdiplus::Ok;}
-            if(drawn){UINT n=0,bytes=0;Gdiplus::GetImageEncodersSize(&n,&bytes);std::vector<BYTE> buffer(bytes);
-                auto codecs=reinterpret_cast<Gdiplus::ImageCodecInfo *>(buffer.data());
-                if(Gdiplus::GetImageEncoders(n,bytes,codecs)==Gdiplus::Ok)for(UINT i=0;i<n;++i)if(wcscmp(codecs[i].MimeType,L"image/png")==0){ok=native.Save(output.c_str(),&codecs[i].Clsid,nullptr)==Gdiplus::Ok;break;}
-            }
-        }
-        DeleteObject(bitmap);
-    }
-    Gdiplus::GdiplusShutdown(token);return ok;
+bool CaptionBar::transparency() const { return transparent_; }
+bool CaptionBar::reduced_motion() const { return reduced_motion_; }
+bool CaptionBar::active() const { return active_; }
+bool CaptionBar::dark() const { return dark_; }
+const std::string &CaptionBar::capture_diagnostic() const { return capture_diagnostic_; }
+COLORREF CaptionBar::background() const { return bg_; }
+COLORREF CaptionBar::foreground() const { return fg_; }
+bool CaptionBar::capture_frame(const std::filesystem::path &page,
+                               const std::filesystem::path &output) {
+    return call_bar(handle_, {{"op", "capture_frame"},
+                              {"page", to_utf8(page.wstring())},
+                              {"output", to_utf8(output.wstring())}})
+        .get<bool>();
 }
-}
+} // namespace pulsetrace

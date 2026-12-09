@@ -1328,6 +1328,216 @@ unsafe extern "C" fn pt_account_packet(
     }
 }
 
+#[cfg(all(windows, feature = "native-windows"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_desktop_util(
+    request: *const u8,
+    len: usize,
+    callback: unsafe extern "C" fn(bool, *const u8, usize, *mut std::ffi::c_void),
+    context: *mut std::ffi::c_void,
+) {
+    use std::path::Path;
+    let result = (|| -> crate::models::Answer {
+        // SAFETY: caller borrows valid JSON bytes for this synchronous utility call.
+        let bytes = unsafe { slice::from_raw_parts(request, len) };
+        let p: serde_json::Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        let op = p["op"].as_str().ok_or("Invalid desktop util op")?;
+        match op {
+            "current_user_sid" => Ok(serde_json::json!(
+                crate::desktop_security::current_user_sid()?
+            )),
+            "check_install_path" => {
+                crate::desktop_security::check_install_path(Path::new(
+                    p["path"].as_str().ok_or("Invalid path")?,
+                ))?;
+                Ok(serde_json::Value::Null)
+            }
+            "set_install_permissions" => {
+                crate::desktop_security::set_install_permissions(
+                    Path::new(p["app"].as_str().ok_or("Invalid app path")?),
+                    p["sid"].as_str().ok_or("Invalid SID")?,
+                    p["unlock"] == true,
+                )?;
+                Ok(serde_json::Value::Null)
+            }
+            "read_startup_run" => Ok(crate::desktop_startup::read_startup_run(
+                p["root"].as_u64().unwrap_or(0) as usize,
+            )),
+            "set_startup_run" => {
+                crate::desktop_startup::set_startup_run(
+                    p["enabled"] == true,
+                    Path::new(p["exe"].as_str().ok_or("Invalid exe")?),
+                    Path::new(p["data"].as_str().unwrap_or("")),
+                    p["root"].as_u64().unwrap_or(0) as usize,
+                )?;
+                Ok(serde_json::Value::Null)
+            }
+            "calibrate_startup_run" => Ok(serde_json::json!(
+                crate::desktop_startup::calibrate_startup_run(
+                    Path::new(p["exe"].as_str().ok_or("Invalid exe")?),
+                    p["root"].as_u64().unwrap_or(0) as usize,
+                )?
+            )),
+            "startup_task_xml" => Ok(serde_json::json!(crate::desktop_startup::startup_task_xml(
+                p["sid"].as_str().ok_or("Invalid SID")?,
+                Path::new(p["exe"].as_str().ok_or("Invalid exe")?),
+                Path::new(p["data"].as_str().unwrap_or("")),
+            ))),
+            "read_startup_task" => Ok(crate::desktop_startup::read_startup_task()),
+            "set_startup_mode" => crate::desktop_startup::set_startup_mode(
+                p["mode"].as_str().ok_or("Invalid mode")?,
+                Path::new(p["exe"].as_str().ok_or("Invalid exe")?),
+                Path::new(p["data"].as_str().unwrap_or("")),
+            ),
+            "remove_startup_task" => {
+                crate::desktop_startup::remove_startup_task_for_installation(
+                    p["sid"].as_str().ok_or("Invalid SID")?,
+                    Path::new(p["exe"].as_str().ok_or("Invalid exe")?),
+                )?;
+                Ok(serde_json::Value::Null)
+            }
+            "lower_startup_task" => {
+                crate::desktop_startup::lower_startup_task_for_installation(
+                    p["sid"].as_str().ok_or("Invalid SID")?,
+                    Path::new(p["exe"].as_str().ok_or("Invalid exe")?),
+                )?;
+                Ok(serde_json::Value::Null)
+            }
+            "write_startup_error" => {
+                crate::desktop_startup::write_startup_error(
+                    p["stage"].as_str().unwrap_or(""),
+                    p["error"].as_u64().unwrap_or(0) as u32,
+                );
+                Ok(serde_json::Value::Null)
+            }
+            _ => Err("Unknown desktop util op".into()),
+        }
+    })();
+    let (ok, value) = match result {
+        Ok(value) => (true, value.to_string()),
+        Err(error) => (false, error),
+    };
+    // SAFETY: noexcept callback copies borrowed result synchronously.
+    unsafe { callback(ok, value.as_ptr(), value.len(), context) };
+}
+
+#[cfg(all(windows, feature = "sqlite"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_desktop_maintenance(
+    request: *const u8,
+    len: usize,
+    callback: unsafe extern "C" fn(bool, *const u8, usize, *mut std::ffi::c_void),
+    context: *mut std::ffi::c_void,
+) {
+    let result = (|| -> crate::models::Answer {
+        // SAFETY: caller borrows valid JSON bytes for this synchronous CLI call.
+        let bytes = unsafe { slice::from_raw_parts(request, len) };
+        let p: serde_json::Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        let args: Vec<String> = p["args"]
+            .as_array()
+            .ok_or("Invalid args")?
+            .iter()
+            .filter_map(|v| v.as_str().map(str::to_owned))
+            .collect();
+        let version = p["version"].as_str().unwrap_or("0.9.1");
+        Ok(serde_json::json!(crate::desktop_maintenance::run(
+            &args, version
+        )?))
+    })();
+    let (ok, value) = match result {
+        Ok(value) => (true, value.to_string()),
+        Err(error) => (false, error),
+    };
+    // SAFETY: noexcept callback copies borrowed result synchronously.
+    unsafe { callback(ok, value.as_ptr(), value.len(), context) };
+}
+
+#[cfg(all(windows, feature = "native-windows"))]
+#[unsafe(no_mangle)]
+extern "C" fn pt_caption_new() -> *mut crate::desktop_caption::CaptionBar {
+    Box::into_raw(Box::new(crate::desktop_caption::CaptionBar::default()))
+}
+
+#[cfg(all(windows, feature = "native-windows"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_caption_delete(bar: *mut crate::desktop_caption::CaptionBar) {
+    if !bar.is_null() {
+        // SAFETY: owner returns uniquely owned CaptionBar handle.
+        drop(unsafe { Box::from_raw(bar) });
+    }
+}
+
+#[cfg(all(windows, feature = "native-windows"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_caption_message(
+    bar: *mut crate::desktop_caption::CaptionBar,
+    msg: u32,
+    wparam: usize,
+    lparam: isize,
+    result: *mut isize,
+) -> bool {
+    // SAFETY: owner calls sequentially on the UI thread; result is valid output slot.
+    let (Some(bar), Some(out)) = (unsafe { bar.as_mut() }, unsafe { result.as_mut() }) else {
+        return false;
+    };
+    if let Some(val) = bar.message(msg, wparam, lparam) {
+        *out = val;
+        true
+    } else {
+        false
+    }
+}
+
+#[cfg(all(windows, feature = "native-windows"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_caption_call(
+    bar: *mut crate::desktop_caption::CaptionBar,
+    request: *const u8,
+    len: usize,
+    callback: unsafe extern "C" fn(bool, *const u8, usize, *mut std::ffi::c_void),
+    context: *mut std::ffi::c_void,
+) {
+    use std::path::Path;
+    let result = (|| -> crate::models::Answer {
+        // SAFETY: UI thread exclusively borrows CaptionBar and request bytes.
+        let (bar, bytes) = unsafe { (bar.as_mut(), slice::from_raw_parts(request, len)) };
+        let bar = bar.ok_or("CaptionBar unavailable")?;
+        let p: serde_json::Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        let op = p["op"].as_str().ok_or("Invalid caption op")?;
+        match op {
+            "create" => {
+                bar.create(p["window"].as_u64().unwrap_or(0) as usize);
+                Ok(bar.state())
+            }
+            "theme" => {
+                bar.theme(p["setting"].as_str().unwrap_or("system"));
+                Ok(bar.state())
+            }
+            "state" => Ok(bar.state()),
+            "consume_changed" => Ok(serde_json::json!(bar.consume_changed())),
+            "caption_point" => {
+                let (x, y) = bar.caption_point();
+                Ok(serde_json::json!([x, y]))
+            }
+            "maximize_point" => {
+                let (x, y) = bar.maximize_point();
+                Ok(serde_json::json!([x, y]))
+            }
+            "capture_frame" => Ok(serde_json::json!(bar.capture_frame(
+                Path::new(p["page"].as_str().unwrap_or("")),
+                Path::new(p["output"].as_str().unwrap_or("")),
+            ))),
+            _ => Err("Unknown caption op".into()),
+        }
+    })();
+    let (ok, value) = match result {
+        Ok(value) => (true, value.to_string()),
+        Err(error) => (false, error),
+    };
+    // SAFETY: noexcept callback copies borrowed result synchronously.
+    unsafe { callback(ok, value.as_ptr(), value.len(), context) };
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

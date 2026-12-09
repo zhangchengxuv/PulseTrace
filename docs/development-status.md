@@ -1,5 +1,10 @@
 # PulseTrace 开发状态
 
+## Rust 桌面工具、自启、标题栏与维护程序迁移（2026-12-09）
+
+- 安装路径校验与 ACL 权限封口（`desktop_security.rs`）、Windows Run 注册表／计划任务自启与早期失败日志（`desktop_startup.rs`）、DWM 标题栏／系统主题／无障碍状态与帧捕获（`desktop_caption.rs`）、以及 `PulseTraceMaintenance` 全部子命令（优雅关闭、Restart Manager 静默、在线备份／导入、自启保留与 WebView2 运行时探测，`desktop_maintenance.rs`）已迁入 Rust；对应 C++ 文件收缩为薄转发层。
+- `cargo fmt`、`cargo clippy --all-targets --all-features -- -D warnings`、Release `PulseTrace`／`PulseTraceMaintenance`／`startup_tests` 构建及 `windows_startup_registry_and_task_definition`、`early_startup_fallback_log`（2／2）通过。接下来继续迁移剩余桌面宿主（WebView2／校园网窗口／主窗口）并优化前端视觉与功能层级。
+
 ## Rust CoreService 线程与原生回调迁移（2026-12-09）
 
 - `CoreService` 的工作线程、Raw Input 输入线程、互斥锁／条件变量、原子采集门控、`CaptureWindow`、请求队列、异步回复生命周期管理、键鼠输入交接、校园网规则／快照、图标缓存、最终刷盘重试及全部原生采集器编排（网络观测、NDIS、排行／Mihomo、前台应用、SMTC 音乐、Raw Input）已迁入 Rust（`rust/pulsetrace-core/src/core_service.rs`）；`core_worker` 直接调用 Rust `WorkerHost`，不再经 C++ JSON 回调往返。C++ `CoreService` 仅保留不透明句柄与公共薄转发；UI、统计口径、schema 9 和配置格式未变。
