@@ -45,6 +45,7 @@ windows = { version = "=0.62.2", optional = true, features = [
     "Win32_Data_Xml_XmlLite",
     "Win32_Security_WinTrust",
     "Win32_Security_Cryptography_Catalog", "Win32_Security_Cryptography_Sip",
+    "Win32_System_ProcessStatus", "Win32_System_Performance", "Win32_System_Console",
 ] }
 
 [features]

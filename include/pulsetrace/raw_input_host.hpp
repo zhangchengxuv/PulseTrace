@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <array>
 #include <cstdint>
+#include <memory>
 
 namespace pulsetrace {
 struct ProbeMetrics {
@@ -37,6 +38,7 @@ struct ProbeOptions { std::uint32_t seconds{10}; std::size_t retained_minutes{14
 
 // Sole owner of Raw Input registration for this process. Both independent
 // consumers share one message pump. It does not use hooks or NOLEGACY.
+// Construct, run and destroy on the same input owner thread.
 class RawInputHost {
 public:
     explicit RawInputHost(ProbeOptions options);
@@ -45,24 +47,13 @@ public:
     RawInputHost& operator=(const RawInputHost&) = delete;
     void run();
     [[nodiscard]] const MouseMonitor& mouse() const noexcept { return mouse_; }
-    [[nodiscard]] const ProbeMetrics& metrics() const noexcept { return metrics_; }
+    [[nodiscard]] const ProbeMetrics& metrics() const noexcept;
 private:
-    static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) noexcept;
-    LRESULT handle_message(HWND window, UINT message, WPARAM wparam, LPARAM lparam) noexcept;
-    void handle_raw(LPARAM lparam) noexcept;
-    void sample_memory() noexcept;
-    void sync_clock() noexcept;
-    bool verify_registration() noexcept;
-    void sync_session() noexcept;
     ProbeOptions options_;
     MouseMonitor mouse_;
-    ProbeMetrics metrics_;
-    HWND window_{};
-    ATOM window_class_{};
-    LARGE_INTEGER frequency_{};
-    std::uint64_t anchor_tick_{}, start_tick_{};
-    std::int64_t anchor_utc_ms_{};
-    bool registered_{},session_notifications_{},session_locked_{};
+    mutable ProbeMetrics metrics_;
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
 };
 [[nodiscard]] std::int64_t utc_now_ms() noexcept;
 }

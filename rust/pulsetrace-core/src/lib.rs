@@ -60,6 +60,8 @@ mod protocol;
 mod rankings;
 #[cfg(all(windows, feature = "sqlite"))]
 mod rankings_native;
+#[cfg(all(windows, feature = "native-windows"))]
+mod raw_input_native;
 mod settings;
 #[cfg(feature = "sqlite")]
 mod sqlite;

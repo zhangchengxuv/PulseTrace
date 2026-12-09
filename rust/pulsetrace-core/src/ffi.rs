@@ -5,6 +5,96 @@
 use crate::{keyboard, mouse, packet};
 use std::slice;
 
+#[cfg(all(windows, feature = "native-windows"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_raw_host_new(
+    mouse: *mut crate::input_state::State,
+    seconds: u32,
+    keyboard: bool,
+    callbacks: bool,
+    owner: *mut std::ffi::c_void,
+    enabled: unsafe extern "C" fn(*mut std::ffi::c_void) -> bool,
+    notify: unsafe extern "C" fn(*mut std::ffi::c_void, u32, u64, u64, u64),
+    key: unsafe extern "C" fn(*mut std::ffi::c_void, usize, u16, u16, u16, i64),
+    reply: unsafe extern "C" fn(bool, *const u8, usize, *mut std::ffi::c_void),
+    context: *mut std::ffi::c_void,
+) -> *mut crate::raw_input_native::Host {
+    // SAFETY: caller retains the mouse and noexcept callbacks through host delete,
+    // on its input owner thread. No read view is active during construction.
+    let valid = matches!(
+        unsafe { mouse.as_ref() },
+        Some(crate::input_state::State::Mouse(_))
+    );
+    let result = if valid {
+        crate::raw_input_native::Host::new(
+            mouse,
+            seconds,
+            keyboard,
+            callbacks,
+            crate::raw_input_native::Foreign {
+                context: owner as usize,
+                enabled,
+                notify,
+                keyboard: key,
+            },
+        )
+    } else {
+        Err("Rust mouse state unavailable".into())
+    };
+    let (handle, ok, error) = match result {
+        Ok(host) => (Box::into_raw(Box::new(host)), true, String::new()),
+        Err(error) => (std::ptr::null_mut(), false, error),
+    };
+    // SAFETY: constructor status is copied synchronously by the noexcept adapter.
+    unsafe { reply(ok, error.as_ptr(), error.len(), context) };
+    handle
+}
+#[cfg(all(windows, feature = "native-windows"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_raw_host_delete(host: *mut crate::raw_input_native::Host) {
+    if !host.is_null() {
+        // SAFETY: unique handle returns on its input owner thread after run. Rc
+        // keeps window callback data valid through synchronous DestroyWindow.
+        drop(unsafe { Box::from_raw(host) });
+    }
+}
+#[cfg(all(windows, feature = "native-windows"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_raw_host_run(
+    host: *const crate::raw_input_native::Host,
+    reply: unsafe extern "C" fn(bool, *const u8, usize, *mut std::ffi::c_void),
+    context: *mut std::ffi::c_void,
+) {
+    // SAFETY: owner retains host, mouse and callbacks throughout this blocking run.
+    let result = unsafe { host.as_ref() }
+        .ok_or("Rust input host unavailable".to_string())
+        .and_then(|host| host.run());
+    let (ok, error) = match result {
+        Ok(()) => (true, String::new()),
+        Err(error) => (false, error),
+    };
+    // SAFETY: synchronous noexcept adapter copies status without retaining bytes.
+    unsafe { reply(ok, error.as_ptr(), error.len(), context) };
+}
+#[cfg(all(windows, feature = "native-windows"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_raw_host_metrics(
+    host: *const crate::raw_input_native::Host,
+    output: *mut crate::raw_input_native::Metrics,
+) {
+    // SAFETY: single owner or stopped pump, with disjoint initialized output.
+    unsafe {
+        if let Some(host) = host.as_ref() {
+            output.write(host.metrics());
+        }
+    }
+}
+#[cfg(all(windows, feature = "native-windows"))]
+#[unsafe(no_mangle)]
+extern "C" fn pt_input_utc_now_ms() -> i64 {
+    crate::raw_input_native::utc()
+}
+
 #[unsafe(no_mangle)]
 extern "C" fn pt_input_state_new(
     kind: u32,
@@ -1107,6 +1197,26 @@ mod tests {
             24
         );
         assert_eq!(offset_of!(keyboard::Minute, presses), 8);
+        #[cfg(all(windows, feature = "native-windows"))]
+        {
+            assert_eq!(size_of::<crate::raw_input_native::Metrics>(), 352);
+            assert_eq!(
+                offset_of!(crate::raw_input_native::Metrics, callback_histogram),
+                80
+            );
+            assert_eq!(
+                offset_of!(crate::raw_input_native::Metrics, queue_delay_histogram),
+                176
+            );
+            assert_eq!(
+                offset_of!(crate::raw_input_native::Metrics, private_start),
+                264
+            );
+            assert_eq!(
+                offset_of!(crate::raw_input_native::Metrics, start_utc_ms),
+                336
+            );
+        }
         assert_eq!(offset_of!(keyboard::Minute, repeats), 6152);
         assert_eq!(size_of::<keyboard::DeviceState>(), 784);
         assert_eq!(offset_of!(keyboard::DeviceState, used), 8);
