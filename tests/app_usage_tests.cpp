@@ -6,6 +6,8 @@
 #include <filesystem>
 #include <iostream>
 #include <future>
+#include <thread>
+#include <atomic>
 using namespace pulsetrace;
 int checks=0;
 void check(bool b,const char *message){++checks;if(!b)throw std::runtime_error(message);}
@@ -54,5 +56,11 @@ int main(){try{
   const auto exported=rpc(core,"export_app_usage",range);check(std::filesystem::exists(core_dir/exported["file"].get<std::string>()),"usage CSV export");
   rpc(core,"set_monitoring",{{"enabled",true}});rpc(core,"set_monitoring",{{"enabled",false}});check(rpc(core,"get_app_usage",range)["rows"].size()==1,"pause/resume preserves history");core.stop();}
  {CoreService core(core_dir);check(core.status()["config"]["usage_idle_seconds"]==90&&!core.status()["config"]["usage_icons"].get<bool>(),"usage preferences persist");core.start();rpc(core,"clear_data",{{"confirmation","DELETE"}});core.stop();DatabaseManager db(core_dir/"monitor.db");check(db.usage(0,minute+1).empty(),"clear and final flush do not resurrect usage");}
+ {AppUsageMonitor monitor;std::atomic<unsigned> failures{};std::vector<std::thread> callers;
+  for(unsigned role=0;role<4;++role)callers.emplace_back([&,role]{try{for(unsigned i=0;i<100;++i){
+   if(role==0){monitor.configure({{"usage_enabled",true},{"usage_idle_seconds",90}},false);monitor.clear();monitor.persisted_before(0);}
+   else{if(monitor.status()["enabled"]!=false||!monitor.rows().empty())++failures;}
+  }}catch(...){++failures;}});
+  for(auto& caller:callers)caller.join();monitor.stop();check(failures==0,"concurrent native adapter reads/configuration preserve paused state");}
  std::cout<<checks<<" app usage checks passed\n";return 0;
  }catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}}
