@@ -1,5 +1,11 @@
 # PulseTrace 开发状态
 
+## v1.0.3 Win10 毛玻璃兼容改进、主题状态提示与双源发布（2026-12-10）
+
+- 改进 `desktop_caption.rs` 毛玻璃回退：仅在 Win11 22H2+ 原生亚克力成功时扩展全窗口玻璃边距（`-1`）；Win10 / 11 21H2 自动尝试 `ACCENT_ENABLE_ACRYLICBLURBEHIND` 与 `ACCENT_ENABLE_BLURBEHIND` 且不与玻璃边距冲突；不支持或系统关闭透明效果时安全回退为不透明纯色主题并输出 `backdrop_status`。
+- 在设置页「主题」下拉框下方新增实时合成状态提示（`web/desktop/settings-view.js`、`product.js`、`style.css` 及双语资源）。
+- 将 `cmake/version.cmake` 升至 `1.0.3`，新增双语发布说明 `docs/releases/v1.0.3.md`，同步更新 `README.md` 与 `README_EN.md`，打包生成便携版与安装版并发布至 GitHub 与 Gitee。
+
 ## 修复校园网后台定时同步导致进程静默退出（2026-12-10）
 
 - **根因**：`desktop_campus.rs` 的 `portal_wnd_proc` 在 `REFRESH_TIMER`（默认每 5 分钟后台刷新）、锁屏解锁、休眠恢复与关闭校园网窗口时构造了临时 `CampusPortalHost { inner: rc }`；函数返回时临时对象触发 `impl Drop for CampusPortalHost`，在持有 `RefCell::borrow_mut()` 期间调用 `DestroyWindow` 同步重入 `WM_DESTROY`，触发 `RefCell` 二次可变借用 panic，进而跨 Win32 `extern "system"` 回调边界直接中止进程。

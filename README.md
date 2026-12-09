@@ -60,14 +60,14 @@
 
 ## 下载安装
 
-[GitHub v1.0.2](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v1.0.2) · [Gitee v1.0.2](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v1.0.2)
+[GitHub v1.0.3](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v1.0.3) · [Gitee v1.0.3](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v1.0.3)
 
 Windows 10/11 x64，需要 Microsoft Edge WebView2 Evergreen Runtime。
 
 - **安装版**：运行 `PulseTrace-Setup-*.exe`；数据在安装目录的 `data`，卸载默认保留。
 - **便携版**：完整解压 ZIP，保留 Web 资源、DLL 和 helper，运行 `PulseTrace.exe`。
 
-**v1.0.2** 优化吸顶筛选栏与按钮层级、精简校园网卡片、统一图表取整刻度与虚线网格并提亮侧栏对比度，沿用 SQLite schema 9。 [v1.0.2 发布说明](docs/releases/v1.0.2.md) · [v1.0.1 发布说明](docs/releases/v1.0.1.md) · [使用说明](docs/desktop-guide.md) · [源码构建](docs/build.md)
+**v1.0.3** 修复校园网后台定时同步导致的进程静默退出，改进 Windows 10 毛玻璃回退并在设置页显示背景合成状态，沿用 SQLite schema 9。 [v1.0.3 发布说明](docs/releases/v1.0.3.md) · [v1.0.2 发布说明](docs/releases/v1.0.2.md) · [使用说明](docs/desktop-guide.md) · [源码构建](docs/build.md)
 
 ## 技术栈
 

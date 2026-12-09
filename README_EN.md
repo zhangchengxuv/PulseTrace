@@ -60,14 +60,14 @@ Program files listed by the installer used in that measurement total **11.07 MiB
 
 ## Download and Install
 
-[GitHub v1.0.2](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v1.0.2) · [Gitee v1.0.2](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v1.0.2)
+[GitHub v1.0.3](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v1.0.3) · [Gitee v1.0.3](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v1.0.3)
 
 Windows 10/11 x64 with Microsoft Edge WebView2 Evergreen Runtime is required.
 
 - **Installer**: run `PulseTrace-Setup-*.exe`; data lives in the installation's `data` folder and is retained by default on uninstall.
 - **Portable**: extract the complete ZIP, retain Web assets, DLLs and helper, then run `PulseTrace.exe`.
 
-**v1.0.2** refines the sticky filter toolbar and button hierarchy, streamlines the Campus Portal card, adds rounded chart ticks with dashed gridlines, and brightens sidebar contrast. Upgrades keep SQLite schema 9. [v1.0.2 release notes](docs/releases/v1.0.2.md) · [v1.0.1 release notes](docs/releases/v1.0.1.md) · [User guide](docs/desktop-guide.md) · [Build from source](docs/build.md)
+**v1.0.3** fixes silent background exits during campus portal sync, improves Windows 10 frosted backdrop fallback, and adds live backdrop status hints in Settings. Upgrades keep SQLite schema 9. [v1.0.3 release notes](docs/releases/v1.0.3.md) · [v1.0.2 release notes](docs/releases/v1.0.2.md) · [User guide](docs/desktop-guide.md) · [Build from source](docs/build.md)
 
 ## Stack
 
