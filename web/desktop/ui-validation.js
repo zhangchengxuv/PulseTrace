@@ -14,8 +14,8 @@ async function validateZenPulse(checkMinimize){
   $('zen-enter').click();
   check(PulseZen.active&&!stage.hidden&&getComputedStyle(document.querySelector('body>main')).display==='none','entry failed');
   const style=getComputedStyle(stage);
-  check(style.colorScheme==='dark'&&style.getPropertyValue('--series-primary').trim()==='#38bdf8'&&
-   style.getPropertyValue('--series-comparison').trim()==='#a78bfa','dark series change with main theme');
+  check(style.colorScheme==='dark'&&style.getPropertyValue('--series-primary').trim()==='#5b94f5'&&
+   style.getPropertyValue('--series-comparison').trim()==='#34b38a','dark series change with main theme');
   for(const [action,scale] of [['125',1.25],['150',1.5]]){
    await rpc('selftest_zen',{action});
    await until(()=>Math.abs(devicePixelRatio-scale)<.02&&canvas.width===Math.round(canvas.clientWidth*devicePixelRatio)&&

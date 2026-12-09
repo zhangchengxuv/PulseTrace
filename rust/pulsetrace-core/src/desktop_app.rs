@@ -3,7 +3,7 @@
 use crate::{
     cloud_archive, cloud_service, core_service,
     desktop_campus::CampusPortalHost,
-    desktop_caption::CaptionBar,
+    desktop_caption::{CaptionBar, caption_point_for, maximize_point_for},
     desktop_i18n::{effective_language, init_language, set_ui_language, ui_text},
     desktop_security::{normalize_abs, strip_verbatim, wide},
     desktop_startup::{
@@ -2333,6 +2333,11 @@ unsafe extern "system" fn main_wnd_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -
     }
     // SAFETY: Rc<RefCell<App>> lives on run_app stack until after DestroyWindow.
     let rc = unsafe { &*ptr }.clone();
+    if rc.try_borrow_mut().is_err() {
+        // SAFETY: reentrant Win32 dispatch while App state is mutably borrowed;
+        // defer to default window procedure instead of panicking.
+        return unsafe { DefWindowProcW(h, m, w, l) };
+    }
     App::on_message(&rc, h, m, w, l)
 }
 
@@ -2691,7 +2696,7 @@ fn run_app(instance: HINSTANCE, options: &Options) -> Result<i32, (&'static str,
         // SAFETY: runs native non-client caption drag/maximize/restore/minimize checks.
         unsafe {
             let _ = ShowWindow(window, SW_SHOWNOACTIVATE);
-            let (px, py) = rc.borrow().caption.caption_point();
+            let (px, py) = caption_point_for(window);
             if SendMessageW(
                 window,
                 WM_NCHITTEST,
@@ -2702,7 +2707,7 @@ fn run_app(instance: HINSTANCE, options: &Options) -> Result<i32, (&'static str,
             {
                 return Err((stage, "Caption drag hit-test failed".into()));
             }
-            let (mx, my) = rc.borrow().caption.maximize_point();
+            let (mx, my) = maximize_point_for(window);
             let mhit = SendMessageW(
                 window,
                 WM_NCHITTEST,

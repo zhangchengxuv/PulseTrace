@@ -38,6 +38,67 @@ const fn rgb(r: u8, g: u8, b: u8) -> u32 {
     (r as u32) | ((g as u32) << 8) | ((b as u32) << 16)
 }
 
+pub(crate) fn caption_point_for(hwnd: HWND) -> (i32, i32) {
+    let mut r = RECT::default();
+    // SAFETY: live window handle.
+    unsafe {
+        let _ = GetWindowRect(hwnd, &mut r);
+        let dpi = GetDpiForWindow(hwnd);
+        let x = r.left + ((110i64 * dpi as i64 + 48) / 96) as i32;
+        let y = r.top
+            + GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi)
+            + GetSystemMetricsForDpi(SM_CYCAPTION, dpi) / 2;
+        (x, y)
+    }
+}
+
+pub(crate) fn maximize_point_for(hwnd: HWND) -> (i32, i32) {
+    let mut buttons = RECT::default();
+    let mut window = RECT::default();
+    // SAFETY: live window handle and initialized RECT outputs.
+    unsafe {
+        let _ = GetWindowRect(hwnd, &mut window);
+        if DwmGetWindowAttribute(
+            hwnd,
+            DWMWINDOWATTRIBUTE(5),
+            (&mut buttons as *mut RECT).cast(),
+            size_of::<RECT>() as u32,
+        )
+        .is_ok()
+            && buttons.right > buttons.left
+        {
+            let y = window.top + (buttons.top + buttons.bottom) / 2;
+            let (mut left, mut right) = (-1, -1);
+            for x in (window.left + buttons.left)..(window.left + buttons.right) {
+                let lp = LPARAM(((y as u16 as u32) << 16 | (x as u16 as u32)) as isize);
+                if SendMessageW(hwnd, WM_NCHITTEST, Some(WPARAM(0)), Some(lp)).0
+                    == HTMAXBUTTON as isize
+                {
+                    if left < 0 {
+                        left = x;
+                    }
+                    right = x;
+                }
+            }
+            if left >= 0 {
+                return ((left + right) / 2, y);
+            }
+        }
+        let mut info = TITLEBARINFOEX {
+            cbSize: size_of::<TITLEBARINFOEX>() as u32,
+            ..Default::default()
+        };
+        SendMessageW(
+            hwnd,
+            WM_GETTITLEBARINFOEX,
+            Some(WPARAM(0)),
+            Some(LPARAM((&mut info as *mut TITLEBARINFOEX) as isize)),
+        );
+        let r = info.rgrect[3];
+        ((r.left + r.right) / 2, (r.top + r.bottom) / 2)
+    }
+}
+
 pub(crate) struct CaptionBar {
     window: usize,
     dark: bool,
@@ -295,65 +356,11 @@ impl CaptionBar {
     }
 
     pub(crate) fn caption_point(&self) -> (i32, i32) {
-        let mut r = RECT::default();
-        // SAFETY: live window handle.
-        unsafe {
-            let _ = GetWindowRect(self.hwnd(), &mut r);
-            let dpi = GetDpiForWindow(self.hwnd());
-            let x = r.left + ((110i64 * dpi as i64 + 48) / 96) as i32;
-            let y = r.top
-                + GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi)
-                + GetSystemMetricsForDpi(SM_CYCAPTION, dpi) / 2;
-            (x, y)
-        }
+        caption_point_for(self.hwnd())
     }
 
     pub(crate) fn maximize_point(&self) -> (i32, i32) {
-        let mut buttons = RECT::default();
-        let mut window = RECT::default();
-        let hwnd = self.hwnd();
-        // SAFETY: live window handle and initialized RECT outputs.
-        unsafe {
-            let _ = GetWindowRect(hwnd, &mut window);
-            if DwmGetWindowAttribute(
-                hwnd,
-                DWMWINDOWATTRIBUTE(5),
-                (&mut buttons as *mut RECT).cast(),
-                size_of::<RECT>() as u32,
-            )
-            .is_ok()
-                && buttons.right > buttons.left
-            {
-                let y = window.top + (buttons.top + buttons.bottom) / 2;
-                let (mut left, mut right) = (-1, -1);
-                for x in (window.left + buttons.left)..(window.left + buttons.right) {
-                    let lp = LPARAM(((y as u16 as u32) << 16 | (x as u16 as u32)) as isize);
-                    if SendMessageW(hwnd, WM_NCHITTEST, Some(WPARAM(0)), Some(lp)).0
-                        == HTMAXBUTTON as isize
-                    {
-                        if left < 0 {
-                            left = x;
-                        }
-                        right = x;
-                    }
-                }
-                if left >= 0 {
-                    return ((left + right) / 2, y);
-                }
-            }
-            let mut info = TITLEBARINFOEX {
-                cbSize: size_of::<TITLEBARINFOEX>() as u32,
-                ..Default::default()
-            };
-            SendMessageW(
-                hwnd,
-                WM_GETTITLEBARINFOEX,
-                Some(WPARAM(0)),
-                Some(LPARAM((&mut info as *mut TITLEBARINFOEX) as isize)),
-            );
-            let r = info.rgrect[3];
-            ((r.left + r.right) / 2, (r.top + r.bottom) / 2)
-        }
+        maximize_point_for(self.hwnd())
     }
 
     pub(crate) fn consume_changed(&mut self) -> bool {
