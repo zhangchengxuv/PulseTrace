@@ -121,23 +121,15 @@ impl Inner {
         }
     }
 
-    fn close(&mut self) {
+    fn close_state(&mut self) -> HWND {
         self.picker_request = self.picker_request.wrapping_add(1);
         self.pending_picker.clear();
         self.picker_armed = false;
         self.navigating = false;
         self.generation = self.generation.wrapping_add(1);
         self.lifecycle = self.lifecycle.wrapping_add(1);
-        if !self.window.is_invalid() {
-            let w = self.window;
-            self.window = HWND::default();
-            // SAFETY: destroys owned portal window if still valid.
-            unsafe {
-                if IsWindow(Some(w)).as_bool() {
-                    let _ = DestroyWindow(w);
-                }
-            }
-        }
+        let w = self.window;
+        self.window = HWND::default();
         self.ready = false;
         self.creating = false;
         self.scan_round = 0;
@@ -149,6 +141,7 @@ impl Inner {
         }
         self.view = None;
         self.env = None;
+        w
     }
 
     fn execute_engine(
@@ -797,6 +790,10 @@ unsafe extern "system" fn portal_wnd_proc(
         // SAFETY: owner already dropped.
         return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
     };
+    if rc.try_borrow_mut().is_err() {
+        // SAFETY: reentrant Win32 dispatch while Inner is mutably borrowed.
+        return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
+    }
     match msg {
         WM_SIZE => {
             let s = rc.borrow();
@@ -837,8 +834,8 @@ unsafe extern "system" fn portal_wnd_proc(
                     !s.locked && !s.suspended && s.pending_picker.is_empty()
                 };
                 if can_sync {
-                    let host = CampusPortalHost { inner: rc };
-                    let _ = host.synchronize();
+                    let handle = CampusPortalHandle { inner: rc };
+                    let _ = handle.synchronize();
                 }
                 return LRESULT(0);
             }
@@ -872,8 +869,8 @@ unsafe extern "system" fn portal_wnd_proc(
                     ok
                 };
                 if sync {
-                    let host = CampusPortalHost { inner: rc };
-                    let _ = host.synchronize();
+                    let handle = CampusPortalHandle { inner: rc };
+                    let _ = handle.synchronize();
                 }
             }
             LRESULT(0)
@@ -902,15 +899,15 @@ unsafe extern "system" fn portal_wnd_proc(
                     ok
                 };
                 if sync {
-                    let host = CampusPortalHost { inner: rc };
-                    let _ = host.synchronize();
+                    let handle = CampusPortalHandle { inner: rc };
+                    let _ = handle.synchronize();
                 }
             }
             LRESULT(1)
         }
         WM_CLOSE => {
-            let host = CampusPortalHost { inner: rc };
-            host.hide();
+            let handle = CampusPortalHandle { inner: rc };
+            handle.hide();
             LRESULT(0)
         }
         WM_DESTROY => {
@@ -940,8 +937,21 @@ unsafe extern "system" fn portal_wnd_proc(
     }
 }
 
-pub(crate) struct CampusPortalHost {
+#[derive(Clone)]
+pub(crate) struct CampusPortalHandle {
     inner: Rc<RefCell<Inner>>,
+}
+
+pub(crate) struct CampusPortalHost {
+    handle: CampusPortalHandle,
+}
+
+impl std::ops::Deref for CampusPortalHost {
+    type Target = CampusPortalHandle;
+
+    fn deref(&self) -> &Self::Target {
+        &self.handle
+    }
 }
 
 impl CampusPortalHost {
@@ -953,39 +963,47 @@ impl CampusPortalHost {
         on_diagnostic: Rc<dyn Fn(String)>,
     ) -> Self {
         Self {
-            inner: Rc::new(RefCell::new(Inner {
-                instance,
-                data,
-                assets,
-                on_event,
-                on_diagnostic,
-                loader: HMODULE::default(),
-                window: HWND::default(),
-                env: None,
-                controller: None,
-                view: None,
-                url: String::new(),
-                origin: String::new(),
-                rule: Value::Null,
-                allowed_origins: Vec::new(),
-                refresh_minutes: 5,
-                pending_picker: String::new(),
-                picker_request: 0,
-                picker_armed: false,
-                show_requested: false,
-                creating: false,
-                ready: false,
-                navigating: false,
-                process_failed: false,
-                locked: false,
-                suspended: false,
-                generation: 0,
-                lifecycle: 0,
-                scan_round: 0,
-            })),
+            handle: CampusPortalHandle {
+                inner: Rc::new(RefCell::new(Inner {
+                    instance,
+                    data,
+                    assets,
+                    on_event,
+                    on_diagnostic,
+                    loader: HMODULE::default(),
+                    window: HWND::default(),
+                    env: None,
+                    controller: None,
+                    view: None,
+                    url: String::new(),
+                    origin: String::new(),
+                    rule: Value::Null,
+                    allowed_origins: Vec::new(),
+                    refresh_minutes: 5,
+                    pending_picker: String::new(),
+                    picker_request: 0,
+                    picker_armed: false,
+                    show_requested: false,
+                    creating: false,
+                    ready: false,
+                    navigating: false,
+                    process_failed: false,
+                    locked: false,
+                    suspended: false,
+                    generation: 0,
+                    lifecycle: 0,
+                    scan_round: 0,
+                })),
+            },
         }
     }
 
+    pub(crate) fn handle(&self) -> CampusPortalHandle {
+        self.handle.clone()
+    }
+}
+
+impl CampusPortalHandle {
     pub(crate) fn open(
         &self,
         url: &str,
@@ -1005,15 +1023,16 @@ impl CampusPortalHost {
         if allowed_origins.is_empty() {
             allowed_origins.push(origin.clone());
         }
+        let need_close = {
+            let s = self.inner.borrow();
+            s.process_failed || (!s.window.is_invalid() && s.origin != origin)
+        };
+        if need_close {
+            self.close();
+            self.inner.borrow_mut().process_failed = false;
+        }
         let need_init = {
             let mut s = self.inner.borrow_mut();
-            if s.process_failed {
-                s.close();
-                s.process_failed = false;
-            }
-            if !s.window.is_invalid() && s.origin != origin {
-                s.close();
-            }
             s.show_requested = !background;
             s.url = normalized.clone();
             s.origin = origin;
@@ -1145,7 +1164,15 @@ impl CampusPortalHost {
     }
 
     pub(crate) fn close(&self) {
-        self.inner.borrow_mut().close();
+        let w = self.inner.borrow_mut().close_state();
+        if !w.is_invalid() {
+            // SAFETY: destroys owned portal window after releasing RefCell borrow so WM_DESTROY cannot reenter.
+            unsafe {
+                if IsWindow(Some(w)).as_bool() {
+                    let _ = DestroyWindow(w);
+                }
+            }
+        }
     }
 
     pub(crate) fn rescan(&self) -> Result<(), String> {
@@ -1301,6 +1328,6 @@ impl CampusPortalHost {
 
 impl Drop for CampusPortalHost {
     fn drop(&mut self) {
-        self.inner.borrow_mut().close();
+        self.handle.close();
     }
 }

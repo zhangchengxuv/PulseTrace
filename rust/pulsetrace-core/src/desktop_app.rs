@@ -964,11 +964,9 @@ impl App {
             );
             rc.borrow_mut().portal = Some(host);
         }
-        let portal_ref = rc.borrow();
-        portal_ref
-            .portal
-            .as_ref()
-            .unwrap()
+        let portal = rc.borrow().portal.as_ref().map(CampusPortalHost::handle);
+        portal
+            .ok_or_else(|| "Campus portal unavailable".to_owned())?
             .open(&url, refresh, rule, origins, background)
     }
 
@@ -1309,8 +1307,12 @@ impl App {
                             .ok_or("Core unavailable")?
                             .command("campus_portal_context", &Value::Null)?["rule"]
                             .clone();
-                        let s = rc.borrow();
-                        let portal = s.portal.as_ref().ok_or("Open the campus portal first")?;
+                        let portal = rc
+                            .borrow()
+                            .portal
+                            .as_ref()
+                            .map(CampusPortalHost::handle)
+                            .ok_or("Open the campus portal first")?;
                         portal.update_rule(rule);
                         portal.rescan()?;
                     } else {
@@ -1329,11 +1331,13 @@ impl App {
                             Self::open_campus(rc, false)?;
                         }
                         let field = params["field"].as_str().ok_or("Invalid field")?;
-                        rc.borrow()
+                        let portal = rc
+                            .borrow()
                             .portal
                             .as_ref()
-                            .ok_or("Open the campus portal first")?
-                            .pick(field)?;
+                            .map(CampusPortalHost::handle)
+                            .ok_or("Open the campus portal first")?;
+                        portal.pick(field)?;
                     }
                     Ok(())
                 })();
@@ -2584,8 +2588,18 @@ fn run_app(instance: HINSTANCE, options: &Options) -> Result<i32, (&'static str,
         s.data = data.clone();
         s.instance_mutex = mutex;
         s.data_lock = data_lock;
-        s.log_path = logfile;
+        s.log_path = logfile.clone();
     }
+    let panic_log = logfile;
+    std::panic::set_hook(Box::new(move |info| {
+        if let Ok(mut f) = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&panic_log)
+        {
+            let _ = writeln!(f, "{} PANIC: {info}", raw_input_native::utc());
+        }
+    }));
 
     stage = "Statistics and settings";
     if !options.selftest {

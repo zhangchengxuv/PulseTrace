@@ -1,5 +1,13 @@
 # PulseTrace 开发状态
 
+## 修复校园网后台定时同步导致进程静默退出（2026-12-10）
+
+- **根因**：`desktop_campus.rs` 的 `portal_wnd_proc` 在 `REFRESH_TIMER`（默认每 5 分钟后台刷新）、锁屏解锁、休眠恢复与关闭校园网窗口时构造了临时 `CampusPortalHost { inner: rc }`；函数返回时临时对象触发 `impl Drop for CampusPortalHost`，在持有 `RefCell::borrow_mut()` 期间调用 `DestroyWindow` 同步重入 `WM_DESTROY`，触发 `RefCell` 二次可变借用 panic，进而跨 Win32 `extern "system"` 回调边界直接中止进程。
+- **修复**：
+  - 在 `desktop_campus.rs` 拆出不带 `Drop` 的轻量句柄 `CampusPortalHandle`，`portal_wnd_proc` 全量改用 `CampusPortalHandle`；`close()` 先释放 `RefCell` 借用后再调用 `DestroyWindow`，并在 `portal_wnd_proc` 入口增加 `try_borrow_mut()` 重入保护。
+  - 在 `desktop_app.rs` 的 `open_campus`、`rescan`、`pick` 调用前先克隆 `CampusPortalHandle` 并释放 `App` 的 `RefCell` 借用；同时注册全局 `std::panic::set_hook`，将任何未预期 panic 写入 `data/logs/desktop.log` 便于排障。
+- **验证**：`cargo fmt`、`cargo clippy --all-targets --all-features -- -D warnings` 零告警，Release 重建及 `rust_core_unit_tests`、`campus_portal_storage`（2／2）通过。本次为普通修复提交，未创建新 Tag 或 Release。
+
 ## v1.0.2 发版准备与双源发布（2026-12-09）
 
 - 将 `cmake/version.cmake` 升至 `1.0.2`，新增双语发布说明 `docs/releases/v1.0.2.md`，更新 `README.md` 与 `README_EN.md`。
