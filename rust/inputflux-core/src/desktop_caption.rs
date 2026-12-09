@@ -359,7 +359,11 @@ impl CaptionBar {
                 cyBottomHeight: 0,
             }
         };
-        let bg = COLORREF(self.background());
+        let bg = COLORREF(if win11_acrylic {
+            0xFFFF_FFFE // DWMWA_COLOR_NONE: let native Acrylic blur show through the caption bar
+        } else {
+            self.background()
+        });
         // SAFETY: updates DWM frame margins and caption color on live window.
         unsafe {
             let _ = DwmExtendFrameIntoClientArea(hwnd, &margin);
