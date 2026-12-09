@@ -58,3 +58,5 @@ mod settings;
 mod sqlite;
 pub mod statistics;
 mod update;
+#[cfg(all(windows, feature = "native-windows"))]
+mod usage_native;

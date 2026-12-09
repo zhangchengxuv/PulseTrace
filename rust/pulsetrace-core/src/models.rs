@@ -455,6 +455,8 @@ impl Music {
 }
 
 pub enum Model {
+    #[cfg(all(windows, feature = "native-windows"))]
+    UsageNative(Box<crate::usage_native::Capture>),
     ProcessData(crate::process_data::Data),
     #[cfg(all(windows, feature = "native-windows"))]
     Process(Box<crate::collector_client::Process>),
@@ -482,6 +484,10 @@ pub enum Model {
 impl Model {
     pub fn new(kind: u32) -> Option<Self> {
         match kind {
+            #[cfg(all(windows, feature = "native-windows"))]
+            20 => Some(Self::UsageNative(Box::new(
+                crate::usage_native::Capture::new(),
+            ))),
             18 => Some(Self::ProcessData(crate::process_data::Data::default())),
             #[cfg(all(windows, feature = "native-windows"))]
             19 => Some(Self::Process(Box::new(
@@ -512,6 +518,8 @@ impl Model {
     }
     pub fn call(&mut self, operation: &str, p: &Value) -> Answer {
         match self {
+            #[cfg(all(windows, feature = "native-windows"))]
+            Self::UsageNative(v) => v.call(operation, p),
             Self::ProcessData(v) => v.call(operation, p),
             #[cfg(all(windows, feature = "native-windows"))]
             Self::Process(v) => v.call(operation, p),
@@ -546,6 +554,8 @@ impl Model {
     }
     pub fn duplicate(&self) -> Option<Self> {
         Some(match self {
+            #[cfg(all(windows, feature = "native-windows"))]
+            Self::UsageNative(_) => return None,
             Self::ProcessData(v) => Self::ProcessData(v.clone()),
             #[cfg(all(windows, feature = "native-windows"))]
             Self::Process(_) => return None,
