@@ -1,5 +1,11 @@
 # InputFlux（原 PulseTrace）开发状态
 
+## InputFlux v1.1.3 全窗口实时亚克力模糊双源发布（2026-12-10）
+
+- 同步 `113e992` 全窗口实时模糊调整：毛玻璃主题下将 Win11 原生亚克力实时模糊扩展至顶部原生标题栏（`DWMWA_COLOR_NONE`）与主工作区／卡片半透明层，微调次级文字对比度；非毛玻璃模式及系统关闭透明时仍自动回退实色。
+- 将 `cmake/version.cmake` 升至 `1.1.3`，新增双语发布说明 `docs/releases/v1.1.3.md`，同步更新 `README.md` 与 `README_EN.md`。
+- 重建 Portable LLVM x64 Release（`InputFlux.exe`、`InputFluxMaintenance.exe`、`InputFluxCollector.exe`、`desktop_assets`，PE 版本 `1.1.3`），通过 README 283 项校验、`cargo fmt`、`cargo clippy --all-targets --all-features -- -D warnings`、相关 CTest 与纯净 PATH 便携版冒烟启动，生成并发布全部 7 份产物至 GitHub 与 Gitee。
+
 ## InputFlux v1.1.2 修复覆盖升级目录校验并双源发布（2026-12-10）
 
 - 修复 `desktop_security.rs` 中 `check_install_path` 与 `set_install_permissions` 仅识别 `PulseTrace.exe` 导致覆盖升级已安装 `InputFlux.exe` 目录时误报不可写的问题。
