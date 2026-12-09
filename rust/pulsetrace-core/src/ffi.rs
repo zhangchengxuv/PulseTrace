@@ -7,6 +7,46 @@ use std::slice;
 
 #[cfg(all(windows, feature = "native-windows"))]
 #[unsafe(no_mangle)]
+unsafe extern "C" fn pt_update_receive(
+    request: *const u8,
+    request_len: usize,
+    ready: unsafe extern "C" fn(*mut std::ffi::c_void) -> bool,
+    sink: unsafe extern "C" fn(*const u8, usize, *mut std::ffi::c_void) -> bool,
+    callback: unsafe extern "C" fn(bool, *const u8, usize, *mut std::ffi::c_void),
+    context: *mut std::ffi::c_void,
+) {
+    let work = (|| -> Result<(), String> {
+        // SAFETY: caller borrows readable JSON for this synchronous request.
+        let request = unsafe { slice::from_raw_parts(request, request_len) };
+        let p: serde_json::Value =
+            serde_json::from_slice(request).map_err(|_| "Invalid UTF-8 URL")?;
+        crate::update_transport::receive(
+            p["url"].as_str().ok_or("Invalid UTF-8 URL")?.into(),
+            p["version"].as_str().ok_or("Invalid update version")?,
+            p["limit"].as_u64().ok_or("Invalid update limit")?,
+            // SAFETY: callbacks/context remain alive until this request finishes;
+            // each chunk is borrowed only for the noexcept sink invocation.
+            || unsafe { ready(context) },
+            |bytes| {
+                // SAFETY: context is alive and sink only borrows this live chunk.
+                if unsafe { sink(bytes.as_ptr(), bytes.len(), context) } {
+                    Ok(())
+                } else {
+                    Err("Update transport sink failed".into())
+                }
+            },
+        )
+    })();
+    let (ok, error) = match work {
+        Ok(()) => (true, String::new()),
+        Err(error) => (false, error),
+    };
+    // SAFETY: callback copies borrowed status text before returning, cannot unwind.
+    unsafe { callback(ok, error.as_ptr(), error.len(), context) };
+}
+
+#[cfg(all(windows, feature = "native-windows"))]
+#[unsafe(no_mangle)]
 unsafe extern "C" fn pt_update_file(
     operation: u32,
     path: *const u16,

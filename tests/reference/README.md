@@ -50,3 +50,9 @@ Installer SHA-256, PE64 and WinTrust primitives were frozen from `85abedf`, with
 only namespace isolation and a test accessor for the private PE checker. Native
 comparisons use synthetic files and the original revocation/publisher policy;
 they never execute an installer or add a certificate to a system trust store.
+
+Update WinHTTP transport was frozen from `d47fc7f`, with namespace isolation.
+The default test compares refused URLs and cancellation without network I/O.
+The explicit live-read option performs only GitHub release metadata GETs and
+checks streaming, response limits, cancellation and sink rejection; no installer
+is downloaded or executed and no system proxy/TLS settings are changed.
