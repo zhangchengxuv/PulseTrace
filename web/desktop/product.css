@@ -4,12 +4,13 @@
 .monthly-toolbar{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:16px}.monthly-cards{margin-bottom:16px}.monthly-cards .card strong{font-size:23px}.monthly-toolbar label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .help-details{margin:16px 0;color:var(--muted);font-size:12px}.help-details>summary{cursor:pointer;list-style-position:inside;padding:8px 0;color:var(--text)}.help-details[open]>summary{margin-bottom:8px}.help-details .panel{margin-top:10px}.help-details p{line-height:1.8}.help-details .table-scroll{color:var(--text)}
 /* Update notes and diagnostic paths must wrap inside narrow settings cards. */
-.release-notes,.panel pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font:inherit}
+.panel pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font:inherit}
+.release-notes{white-space:normal;overflow-wrap:anywhere;max-width:100%;font:inherit;line-height:1.65}
 progress{width:min(100%,420px);height:8px;accent-color:var(--accent)}
 .settings-grid label.checkbox{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:8px;grid-column:1/-1}
 .settings-grid label.checkbox input[type=checkbox]{width:16px;height:16px;flex:0 0 16px;margin:0}
 
-.update-notice{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:16px;width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 32px);padding:24px;box-shadow:0 12px 42px #0005;overflow:auto}.update-notice::backdrop{background:#0006}.update-notice .release-notes{max-height:40vh;overflow:auto;padding:12px;background:var(--bg);border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}.update-notice progress{width:100%;accent-color:var(--accent)}
+.update-notice{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);padding:20px 22px;box-shadow:0 12px 42px #0005;overflow:auto}.update-notice::backdrop{background:#0006}.update-notice .release-notes{max-height:42vh;overflow:auto;padding:12px 14px;background:var(--bg);border:1px solid var(--line);border-radius:8px;white-space:normal;overflow-wrap:anywhere;user-select:text;font-size:12.5px;line-height:1.65}.release-notes h4{margin:10px 0 6px;font-size:12.5px;font-weight:600;color:var(--text)}.release-notes h4:first-child{margin-top:0}.release-notes ul{margin:4px 0 8px;padding-left:18px}.release-notes li{margin:4px 0}.release-notes p{margin:6px 0}.release-notes p:first-child,.release-notes ul:first-child{margin-top:0}.release-notes p:last-child,.release-notes ul:last-child{margin-bottom:0}.release-notes code{padding:1px 5px;border-radius:4px;background:var(--hover);font-family:Consolas,ui-monospace,monospace;font-size:11.5px}.update-notice progress{width:100%;accent-color:var(--accent)}
 
 #startup-splash{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#111214;color:#eceef1;font:500 22px/1.2 "Segoe UI Variable","Segoe UI",sans-serif;user-select:none}.booting>aside,.booting>main{visibility:hidden}
 
@@ -21,8 +22,8 @@ progress{width:min(100%,420px);height:8px;accent-color:var(--accent)}
 .settings-body .checkbox span small{display:block;margin-top:2px;font-weight:400}
 
 .range-preset-select{min-width:104px;font-weight:500}
-.range-query-btn{background:var(--accent);color:#ffffff;border-color:transparent;font-weight:600;padding:7px 16px;white-space:nowrap;margin-left:auto}
-.range-query-btn:hover{filter:brightness(1.08)}
+.range-query-btn{background:transparent;color:var(--muted);border:1px solid var(--line);font-weight:500;padding:5px 11px;white-space:nowrap;margin-left:auto}
+.range-query-btn:hover{background:var(--hover);color:var(--text);filter:none}
 .range-shortcuts{display:flex;flex-wrap:wrap;gap:4px}
 .range-shortcuts button{padding:5px 9px;border-radius:var(--radius-button);font-size:12px;background:transparent;border:1px solid var(--line);color:var(--muted)}
 .range-shortcuts button:hover{filter:none;background:var(--hover);color:var(--text)}

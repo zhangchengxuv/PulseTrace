@@ -23,7 +23,7 @@ function renderUpdateSettings(c,infoHost=c){
   if(s.metadata_only)result.append(el('p',{class:'muted'},tr('update.feed_hint')));
   if(s.phase==='error'&&source.value!=='auto')result.append(el('button',{class:'secondary',onclick:async()=>{try{source.value='auto';await save();await rpc('check_updates');await poll();}catch(e){error(e);}}},tr('update.try_auto')));
   if(s.size)result.append(el('p',{class:'muted'},bytes(s.received||0)+' / '+bytes(s.size)));
-  if(s.notes)result.append(help(tr("ui.de6811e73d40"),el('p',{class:'release-notes'},s.notes)));
+  if(s.notes)result.append(help(tr("ui.de6811e73d40"),typeof renderReleaseNotes==='function'?renderReleaseNotes(s.notes,true):el('p',{class:'release-notes'},s.notes)));
   if(s.providers?.length)result.append(help(tr("ui.1062709931cc"),...s.providers.map(p=>el('p',{},p.source+' · '+(p.ok?(p.version||tr("ui.1a7405b63614")):(p.error||tr("ui.460b3574e4bd")))))));
   if(s.partial_sources)result.append(el('small',{},tr("ui.9f784efed0ad")));
   if(s.phase==='manual_install')result.append(el('p',{class:'muted'},tr("ui.198d9866b1cd")));

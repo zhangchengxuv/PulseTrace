@@ -194,11 +194,11 @@ function campusOverviewContent(host,m){
  const header=el('header',{class:'campus-overview-header'},el('div',{class:'campus-overview-heading'},metricIcon('network'),el('h3',{},tr('campus.title')),
   el('span',{class:'campus-sync-state',role:'status',title:tr(statusKey)},tr(m.syncing&&m.status!=='disabled'?'campus.syncing':m.status==='billing'?'campus.accounting_pending':statusKey))),
   el('span',{class:'campus-sync-time'},m.observed&&m.status!=='disabled'?tr('campus.card.synced',{time:new Date(m.observed).toLocaleString(PulseI18n.locale)}):tr('campus.never_synced')));
- host.dataset.status=m.status;host.dataset.alert=String(m.lowFree||m.lowBalance);host.replaceChildren(header);
+ host.dataset.status=m.status;host.dataset.alert=String(m.lowFree||m.lowBalance);
  if(m.status==='disabled'){
-  host.append(el('div',{class:'campus-disabled'},el('p',{},tr('campus.card.disabled_hint')),
-   el('button',{class:'secondary',onclick:()=>navigate('settings')},tr('campus.card.configure'))));return;
+  host.hidden=true;host.replaceChildren();return;
  }
+ host.hidden=false;host.replaceChildren(header);
  if(m.lowFree||m.lowBalance)host.append(el('p',{class:'campus-alert',role:'status'},tr(m.lowFree&&m.lowBalance?'campus.alert_both':m.lowFree?'campus.alert_low_free':'campus.alert_low_balance')));
  const metric=(key,title,kind,source)=>el('div',{class:'campus-metric campus-metric-'+key,title:tr(source),'data-low':String(key==='free'&&m.lowFree||key==='balance'&&m.lowBalance)},
   el('div',{class:'campus-metric-label'},metricIcon(kind),el('span',{},tr(title))),

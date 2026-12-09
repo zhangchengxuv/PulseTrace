@@ -46,10 +46,11 @@ function rangeControls(){
  const edit=(key,value)=>{
   if(rangePreset==='all')rangeDraft.from=historyFirst;
   rangeDraft[key]=value;rangeDirty=true;rangePreset='custom';labels();
+  if(rangeDraft.from>=0&&rangeDraft.to>rangeDraft.from&&rangeDraft.to-rangeDraft.from<=527040)apply();
  };
  new PulseDatePicker.Picker(from,()=>rangePreset==='all'?historyFirst:rangeDraft.from,value=>edit('from',value),draftZone);
  new PulseDatePicker.Picker(to,()=>rangeDraft.to,value=>edit('to',value),draftZone);
- bucket.onchange=()=>{rangeDraft.bucket=Number(bucket.value);rangeDirty=true;labels();};
+ bucket.onchange=()=>{rangeDraft.bucket=Number(bucket.value);rangeDirty=true;labels();apply();};
  zone.onchange=()=>{
   rangeDraft.time_zone=zone.value;
   if(rangePreset!=='custom')rangeDraft.from=PulseDate.presetStart(rangePreset,rangeDraft.to,draftZone());

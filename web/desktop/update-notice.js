@@ -13,6 +13,82 @@ globalThis.PulseOpenUpdates=class {
   }catch(e){this.lastError=String(e.message||e);}finally{if(this.runningGeneration===generation)this.running=null;}})();return this.running;
  }
 };
+function renderInlineMarkdown(text){
+ const nodes=[],re=/\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[([^\]\n]+)\]\([^)\s]+\)/g;
+ let last=0,m;
+ while((m=re.exec(text))){
+  if(m.index>last)nodes.push(text.slice(last,m.index));
+  if(m[1]!=null)nodes.push(el('strong',{},m[1]));
+  else if(m[2]!=null)nodes.push(el('code',{},m[2]));
+  else if(m[3]!=null)nodes.push(m[3]);
+  last=m.index+m[0].length;
+ }
+ if(last<text.length)nodes.push(text.slice(last));
+ return nodes.length?nodes:[text];
+}
+function localizeHeading(text){
+ const parts=text.split(/\s*[\/／]\s*/);
+ if(parts.length===2&&/[\u4e00-\u9fff]/.test(parts[0])&&!/[\u4e00-\u9fff]/.test(parts[1])){
+  return (PulseI18n?.locale||'zh-CN').startsWith('zh')?parts[0]:parts[1];
+ }
+ return text;
+}
+function filterLocaleLines(items){
+ const zh=items.filter(s=>/[\u4e00-\u9fff]/.test(s)),en=items.filter(s=>!/[\u4e00-\u9fff]/.test(s));
+ if(!zh.length||!en.length)return items;
+ return (PulseI18n?.locale||'zh-CN').startsWith('zh')?zh:en;
+}
+function renderReleaseNotes(raw,compact=true){
+ const host=el('div',{class:'release-notes'}),text=String(raw||'').replace(/\r\n?/g,'\n').trim();
+ if(!text){host.textContent=tr('update.no_notes');return host;}
+ const skipHeading=/^(验证|限制|安装与升级|校验|validation|limits|install|upgrade|checksum|sha-?256)/i;
+ const sections=[];
+ let current={heading:'',blocks:[]},list=[];
+ const flushList=()=>{if(list.length){current.blocks.push({type:'list',items:list});list=[];}};
+ for(const rawLine of text.split('\n')){
+  const line=rawLine.trim();
+  if(!line){flushList();continue;}
+  const h=line.match(/^(#{1,3})\s+(.+)$/);
+  if(h){
+   flushList();
+   if(h[1].length===1&&compact)continue;
+   if(current.heading||current.blocks.length)sections.push(current);
+   current={heading:h[2].trim(),blocks:[]};
+   continue;
+  }
+  const li=line.match(/^[-*•]\s+(.+)$/);
+  if(li){list.push(li[1].trim());continue;}
+  flushList();
+  current.blocks.push({type:'p',text:line});
+ }
+ flushList();
+ if(current.heading||current.blocks.length)sections.push(current);
+ const kept=compact?sections.filter(sec=>!sec.heading||!skipHeading.test(sec.heading)):sections;
+ const active=kept.length?kept:sections;
+ let rendered=0;
+ for(const sec of active){
+  if(sec.heading&&!(compact&&active.length===1&&/^(更新|changes|what'?s new)/i.test(sec.heading))){
+   host.append(el('h4',{},localizeHeading(sec.heading)));rendered++;
+  }
+  const merged=[];
+  for(const block of sec.blocks){
+   if(block.type==='list'&&merged.at(-1)?.type==='list')merged.at(-1).items.push(...block.items);
+   else merged.push(block.type==='list'?{type:'list',items:[...block.items]}:block);
+  }
+  for(const block of merged){
+   if(block.type==='list'){
+    const items=filterLocaleLines(block.items);
+    const ul=el('ul',{});
+    for(const item of items)ul.append(el('li',{},...renderInlineMarkdown(item)));
+    host.append(ul);rendered++;
+   }else{
+    host.append(el('p',{},...renderInlineMarkdown(block.text)));rendered++;
+   }
+  }
+ }
+ if(!rendered)host.textContent=text;
+ return host;
+}
 let updateNotice=null,updateNoticePoll=0;
 function showUpdateNotice(s,validation=false){
  if(document.hidden||!nativeVisible||(state.self_test&&!validation)||updateNotice?.open)return;
@@ -24,7 +100,7 @@ function showUpdateNotice(s,validation=false){
   status.textContent=value.phase==='downloading'?bytes(value.received||0)+' / '+bytes(value.size||0):value.phase==='manual_install'?tr('ui.198d9866b1cd'):value.phase==='ready'?tr('ui.c1c79b63f418'):value.phase==='error'?tr('error.network'):'';
   folder.hidden=!value.downloaded;if(!value.busy){download.disabled=value.phase!=='available';return;}
  }catch(e){status.textContent=tr('error.network');return;}updateNoticePoll=setTimeout(poll,1000);}
- dialog.append(el('h3',{},tr('update.available')),el('p',{},tr('update.versions',{current:s.current||state.version,latest:s.latest})),el('p',{class:'muted'},tr('update.source',{source:s.source||'—',size:bytes(s.size||0)})),el('div',{class:'release-notes'},s.notes||tr('update.no_notes')),status,progress,el('div',{class:'actions'},download,later,folder));
+ dialog.append(el('h3',{},tr('update.available')),el('p',{},tr('update.versions',{current:s.current||state.version,latest:s.latest})),el('p',{class:'muted'},tr('update.source',{source:s.source||'—',size:bytes(s.size||0)})),renderReleaseNotes(s.notes,true),status,progress,el('div',{class:'actions'},download,later,folder));
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});document.body.append(dialog);updateNotice=dialog;dialog.showModal();later.focus();
 }
 function stopOpenUpdates(){openUpdates?.stop();clearTimeout(updateNoticePoll);updateNoticePoll=0;if(updateNotice?.open){updateNotice.close();updateNotice.remove();updateNotice=null;}}

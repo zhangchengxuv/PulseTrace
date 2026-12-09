@@ -243,6 +243,7 @@ async function validateCampusOverview(){
    if(document.querySelector('.campus-overview')!==host||content.firstChild!==first)throw Error('Campus refresh replaced the page or outer card');
    const expected=scenario==='full'?'ready':scenario;
    if(host.dataset.status!==expected)throw Error('Campus state mismatch: '+scenario);
+   if(scenario==='disabled'&&!host.hidden||scenario!=='disabled'&&host.hidden)throw Error('Campus visibility mismatch: '+scenario);
    const metrics=host.querySelectorAll('[data-campus-value]');
    if(scenario==='disabled'&&metrics.length||scenario!=='disabled'&&metrics.length!==3)throw Error('Campus metric layout mismatch');
    if(scenario==='full'){

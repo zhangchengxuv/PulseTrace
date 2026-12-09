@@ -1,5 +1,17 @@
 # InputFlux（原 PulseTrace）开发状态
 
+## 总览页去 AI 化、校园网关闭彻底隐藏与更新说明 Markdown 精简渲染（2026-12-10）
+
+- **总览页与材质优化**（`style.css`、`immersive.css`、`product.css`、`activity-history.css`、`dashboard.js`、`range-controls.js`）：
+  - 拆掉总览页 `3×2` 独立 KPI 卡片墙，重构为上下发丝线分隔的紧凑指标带；移除标题装饰 SVG 图标、监测时长占位大时钟与 `.period-change` 药丸胶囊框，改为纯文本同比；优化 `sparkline` 为柔和面积微渐变折线（去除密布圆点）并适度加宽柱状图。
+  - 自定义起止日期与统计粒度修改后改为即时刷新，弱化筛选栏边框与「查询」按钮视觉权重。
+  - 收紧亚克力毛玻璃范围：仅左侧导航栏保持半透明毛玻璃，右侧主工作区采用稳重实色底面以提升对比度与原生工具感。
+- **校园网关闭时彻底隐藏**（`campus-view.js`、`campus.css`、`ui-validation.js`）：
+  - 设置页继续保留「启用校园网」开关（默认关闭）；关闭状态下总览页与网络页的 `.campus-overview` 直接设为 `hidden` 并清空占位提示，不再显示未启用横幅，打开开关后即刻呈现；同步在 `validateCampusOverview` 补齐显隐校验。
+- **更新弹窗 Markdown 安全渲染与内容精简**（`update-notice.js`、`update-view.js`、`product.css`）：
+  - 新增纯 DOM 安全渲染器 `renderReleaseNotes`（不使用 `innerHTML`，支持标题、列表、加粗与行内代码），在弹窗与设置页更新说明中按当前界面语言自动过滤双语重复条目，并隐藏「安装与升级 / 验证与限制 / 校验和」等技术噪音段落，仅保留核心更新要点。
+- **验证**：6 个修改的 JS 文件通过 `node --check`；`renderReleaseNotes` 通过真实 `v1.0.2.md` 中英双语过滤与 `<script>` 转义校验；`desktop_assets` 重建及 `navigation_atomic_replacement`、`frontend_local_asset_loading`、`bilingual_resource_coverage`（3／3）通过。真实 WebView2 交互桌面视觉与弹窗渲染待实机目视确认；本次为普通前端优化提交，未创建新 Tag 或 Release。
+
 ## 品牌统一更名为 InputFlux、更换新图标及旧版迁移逻辑（2026-12-10）
 
 - **新图标替换**：引入多尺寸透明 Windows 图标 [InputFlux.ico](file:///d:/05_Codex/PulseTrace/assets/InputFlux.ico) 与前端透明 PNG [app-icon.png](file:///d:/05_Codex/PulseTrace/web/desktop/assets/app-icon.png)，同步更新 `src/desktop/PulseTrace.rc`、`rust/inputflux-core/build.rs`、`installer/PulseTrace.iss`、`web/desktop/index.html` 与总览 PNG 分享卡（`summary-card.js`）。
