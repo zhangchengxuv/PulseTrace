@@ -36,6 +36,7 @@ mod ffi;
 #[cfg(all(windows, feature = "native-windows"))]
 mod icons_native;
 mod input_snapshot;
+mod input_state;
 pub mod keyboard;
 mod models;
 #[cfg(feature = "sqlite")]

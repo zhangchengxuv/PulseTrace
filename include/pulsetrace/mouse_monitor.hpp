@@ -44,6 +44,13 @@ enum class Resolution : std::int64_t { Minute = 1, Hour = 60, Day = 1440 };
 struct MouseDiagnostics {
     std::uint64_t samples{}, state_capacity_events{}, duplicate_downs{}, expired_bucket_events{}, invalid_samples{};
 };
+struct MouseStateView {
+    const MinuteAggregate* minutes{};std::size_t capacity{};
+    const std::array<MouseCounts,source_count>* lifetime{};
+    const MouseDiagnostics* diagnostics{};std::int64_t latest{};
+};
+extern "C" void pt_mouse_state_view(const void*,MouseStateView*)noexcept;
+extern "C" void pt_mouse_state_consume(void*,const MouseSample*)noexcept;
 
 // Single-owner class: call from the input thread; query after stopping or on that
 // same thread. No I/O, locks, allocations, or queues on consume().
@@ -56,16 +63,14 @@ public:
     void set_double_click_ms(std::uint32_t value) noexcept;
     [[nodiscard]] std::vector<MinuteAggregate> query(std::int64_t from_minute, std::int64_t to_minute,
                                                    Resolution resolution = Resolution::Minute) const;
-    [[nodiscard]] const std::array<MouseCounts, source_count>& lifetime() const noexcept { return lifetime_; }
-    [[nodiscard]] const MouseDiagnostics& diagnostics() const noexcept { return diagnostics_; }
-    [[nodiscard]] std::size_t capacity_minutes() const noexcept { return minutes_.size(); }
-    [[nodiscard]] std::int64_t latest_minute() const noexcept { return latest_minute_; }
+    // Read references are borrowed until the next mutation or destruction.
+    [[nodiscard]] const std::array<MouseCounts, source_count>& lifetime() const noexcept { return *view().lifetime; }
+    [[nodiscard]] const MouseDiagnostics& diagnostics() const noexcept { return *view().diagnostics; }
+    [[nodiscard]] std::size_t capacity_minutes() const noexcept { return view().capacity; }
+    [[nodiscard]] std::int64_t latest_minute() const noexcept { return view().latest; }
+    void* native_handle()const noexcept{return state_.handle();}
 private:
-    std::vector<MinuteAggregate> minutes_;
-    std::array<rust::MouseDeviceState, 64> devices_{};
-    std::array<MouseCounts, source_count> lifetime_{};
-    MouseDiagnostics diagnostics_{};
-    std::int64_t latest_minute_{-1};
-    std::uint32_t double_click_ms_{};
+    MouseStateView view()const noexcept{MouseStateView result;pt_mouse_state_view(state_.handle(),&result);return result;}
+    rust::InputState state_;
 };
 }

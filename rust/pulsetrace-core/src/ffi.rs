@@ -5,6 +5,110 @@
 use crate::{keyboard, mouse, packet};
 use std::slice;
 
+#[unsafe(no_mangle)]
+extern "C" fn pt_input_state_new(
+    kind: u32,
+    capacity: usize,
+    timeout: u32,
+) -> *mut crate::input_state::State {
+    crate::input_state::State::new(kind, capacity, timeout)
+        .map_or(std::ptr::null_mut(), |state| Box::into_raw(Box::new(state)))
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_input_state_clone(
+    state: *const crate::input_state::State,
+) -> *mut crate::input_state::State {
+    // SAFETY: caller borrows a live, non-mutating single-owner state for cloning.
+    unsafe { state.as_ref() }.map_or(std::ptr::null_mut(), |state| {
+        Box::into_raw(Box::new(state.clone()))
+    })
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_input_state_delete(state: *mut crate::input_state::State) {
+    if !state.is_null() {
+        // SAFETY: owner transfers its unique allocation after all read views end.
+        drop(unsafe { Box::from_raw(state) });
+    }
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_input_state_command(
+    state: *mut crate::input_state::State,
+    operation: u32,
+    value: u64,
+) {
+    // SAFETY: only the input owner mutates; no foreign read view is active.
+    if let Some(state) = unsafe { state.as_mut() } {
+        state.command(operation, value);
+    }
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_mouse_state_view(
+    state: *const crate::input_state::State,
+    output: *mut crate::input_state::MouseView,
+) {
+    // SAFETY: live state plus an initialized disjoint writable output structure.
+    // Returned spans are borrowed until the next mutation/destruction only.
+    unsafe {
+        if let Some(crate::input_state::State::Mouse(state)) = state.as_ref() {
+            output.write(crate::input_state::MouseView {
+                minutes: state.minutes.as_ptr(),
+                capacity: state.minutes.len(),
+                lifetime: &state.lifetime,
+                diagnostics: &state.diagnostics,
+                latest: state.latest,
+            });
+        }
+    }
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_keyboard_state_view(
+    state: *const crate::input_state::State,
+    output: *mut crate::input_state::KeyboardView,
+) {
+    // SAFETY: same single-owner/disjoint-output contract as the mouse view above.
+    unsafe {
+        if let Some(crate::input_state::State::Keyboard(state)) = state.as_ref() {
+            output.write(crate::input_state::KeyboardView {
+                minutes: state.minutes.as_ptr(),
+                capacity: state.minutes.len(),
+                total: state.total,
+                capacity_events: state.capacity_events,
+            });
+        }
+    }
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_mouse_state_consume(
+    state: *mut crate::input_state::State,
+    sample: *const mouse::Sample,
+) {
+    // SAFETY: exclusive state and initialized disjoint sample are borrowed only
+    // during this call; no foreign view may survive a mutation.
+    unsafe {
+        if let (Some(crate::input_state::State::Mouse(state)), Some(sample)) =
+            (state.as_mut(), sample.as_ref())
+        {
+            state.consume(sample);
+        }
+    }
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pt_keyboard_state_consume(
+    state: *mut crate::input_state::State,
+    device: usize,
+    scan: u16,
+    flags: u16,
+    vk: u16,
+    minute: i64,
+) {
+    // SAFETY: caller lends exclusive access on its input owner thread.
+    unsafe {
+        if let Some(crate::input_state::State::Keyboard(state)) = state.as_mut() {
+            state.consume(device, scan, flags, vk, minute);
+        }
+    }
+}
+
 #[cfg(all(windows, feature = "sqlite"))]
 #[unsafe(no_mangle)]
 unsafe extern "C" fn pt_update_service_new(
@@ -993,6 +1097,15 @@ mod tests {
         assert_eq!(offset_of!(mouse::DeviceState, source), 16);
         assert_eq!(offset_of!(mouse::DeviceState, buttons), 24);
         assert_eq!(size_of::<keyboard::Minute>(), 12296);
+        assert_eq!(size_of::<crate::input_state::MouseView>(), 40);
+        assert_eq!(offset_of!(crate::input_state::MouseView, lifetime), 16);
+        assert_eq!(offset_of!(crate::input_state::MouseView, latest), 32);
+        assert_eq!(size_of::<crate::input_state::KeyboardView>(), 32);
+        assert_eq!(offset_of!(crate::input_state::KeyboardView, total), 16);
+        assert_eq!(
+            offset_of!(crate::input_state::KeyboardView, capacity_events),
+            24
+        );
         assert_eq!(offset_of!(keyboard::Minute, presses), 8);
         assert_eq!(offset_of!(keyboard::Minute, repeats), 6152);
         assert_eq!(size_of::<keyboard::DeviceState>(), 784);

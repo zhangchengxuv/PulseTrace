@@ -21,30 +21,27 @@ MouseCounts MinuteAggregate::total() const noexcept {
     MouseCounts counts; for (const auto& source : sources) counts += source; return counts;
 }
 MouseMonitor::MouseMonitor(std::size_t retained_minutes, std::uint32_t double_click_ms)
-    : double_click_ms_(double_click_ms) {
-    if (retained_minutes == 0 || retained_minutes > 10080) throw std::invalid_argument("retention must be 1..10080 minutes");
-    minutes_.resize(retained_minutes);
-}
-void MouseMonitor::reset_pairing() noexcept { devices_ = {}; }
+    : state_(0,retained_minutes,double_click_ms) {}
+void MouseMonitor::reset_pairing() noexcept { state_.command(0); }
 void MouseMonitor::set_double_click_ms(std::uint32_t value) noexcept {
-    double_click_ms_ = value; reset_pairing();
+    state_.command(1,value);
 }
 void MouseMonitor::remove_device(std::uintptr_t device) noexcept {
-    pt_mouse_remove_device(devices_.data(), device);
+    state_.command(2,device);
 }
 void MouseMonitor::consume(const MouseSample& sample) noexcept {
-    pt_mouse_consume(devices_.data(), minutes_.data(), minutes_.size(), &lifetime_,
-                     &diagnostics_, &latest_minute_, double_click_ms_, &sample);
+    pt_mouse_state_consume(state_.handle(),&sample);
 }
 std::vector<MinuteAggregate> MouseMonitor::query(std::int64_t from, std::int64_t to, Resolution resolution) const {
     const auto width = static_cast<std::int64_t>(resolution);
     if (from < 0 || to <= from || (width != 1 && width != 60 && width != 1440))
         throw std::invalid_argument("query needs a nonempty half-open UTC minute range and valid resolution");
-    const auto capacity = pt_mouse_query(minutes_.data(), minutes_.size(), latest_minute_,
+    const auto data=view();
+    const auto capacity = pt_mouse_query(data.minutes, data.capacity, data.latest,
                                          from, to, width, nullptr, 0);
     if (capacity == 0) return {};
     std::vector<MinuteAggregate> output(capacity);
-    output.resize(pt_mouse_query(minutes_.data(), minutes_.size(), latest_minute_,
+    output.resize(pt_mouse_query(data.minutes, data.capacity, data.latest,
                                  from, to, width, output.data(), output.size()));
     return output;
 }
