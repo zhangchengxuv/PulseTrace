@@ -1,5 +1,10 @@
 # InputFlux（原 PulseTrace）开发状态
 
+## InputFlux v1.1.2 修复覆盖升级目录校验并双源发布（2026-12-10）
+
+- 修复 `desktop_security.rs` 中 `check_install_path` 与 `set_install_permissions` 仅识别 `PulseTrace.exe` 导致覆盖升级已安装 `InputFlux.exe` 目录时误报不可写的问题。
+- 将 `cmake/version.cmake` 升至 `1.1.2`，新增双语发布说明 `docs/releases/v1.1.2.md`，更新 `README.md` 与 `README_EN.md`，重建 Portable LLVM x64 Release（PE 版本 `1.1.2`）并通过 `generate-locales.cjs`、README 283 项校验、`cargo fmt`、`cargo clippy --all-targets --all-features -- -D warnings`、7 项 CTest 与纯净 PATH 便携版冒烟启动，生成并发布全部 7 份产物至 GitHub 与 Gitee。
+
 ## InputFlux v1.1.1 README 重写与全站视觉统一双源发布（2026-12-10）
 
 - 去 AI 化重写 `README.md` 与 `README_EN.md`（精简为首屏图标与定位、核心特点、界面预览、安装与文档、开源协议），同步更新 `tests/readme_docs_tests.cjs` 校验规则。

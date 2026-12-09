@@ -6,7 +6,7 @@
 
 面向 Windows 的轻量本地键鼠、应用与网络活动统计工具（原 PulseTrace）。
 
-[下载 v1.1.1 (GitHub)](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v1.1.1) · [Gitee 镜像](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v1.1.1) · [使用说明](docs/desktop-guide.md) · [English](README_EN.md)
+[下载 v1.1.2 (GitHub)](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v1.1.2) · [Gitee 镜像](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v1.1.2) · [使用说明](docs/desktop-guide.md) · [English](README_EN.md)
 
 ## 核心特点
 
@@ -28,10 +28,10 @@
 
 适用于 **Windows 10/11 x64**（需系统自带或安装 Microsoft Edge WebView2 Evergreen Runtime）：
 
-- **安装版**：运行 `InputFlux-Setup-v1.1.1-x64.exe`；数据保存在安装目录 `data/`，升级时自动迁移旧版 PulseTrace 的数据、采集服务与自启项。
-- **便携版**：完整解压 `InputFlux-v1.1.1-x64.zip` 后运行 `InputFlux.exe` 即可。
+- **安装版**：运行 `InputFlux-Setup-v1.1.2-x64.exe`；数据保存在安装目录 `data/`，升级时自动迁移旧版 PulseTrace 的数据、采集服务与自启项。
+- **便携版**：完整解压 `InputFlux-v1.1.2-x64.zip` 后运行 `InputFlux.exe` 即可。
 
-[v1.1.1 更新日志](docs/releases/v1.1.1.md) · [使用说明](docs/desktop-guide.md) · [性能实测](docs/performance.md) · [源码构建](docs/build.md) · [统计边界](docs/traffic-rankings.md)
+[v1.1.2 更新日志](docs/releases/v1.1.2.md) · [使用说明](docs/desktop-guide.md) · [性能实测](docs/performance.md) · [源码构建](docs/build.md) · [统计边界](docs/traffic-rankings.md)
 
 ## 开源协议
 

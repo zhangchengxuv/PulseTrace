@@ -6,7 +6,7 @@
 
 A lightweight, local-first keyboard, mouse, app usage, and network activity monitor for Windows (formerly PulseTrace).
 
-[Download v1.1.1 (GitHub)](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v1.1.1) · [Gitee Mirror](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v1.1.1) · [User Guide](docs/desktop-guide.md) · [简体中文](README.md)
+[Download v1.1.2 (GitHub)](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v1.1.2) · [Gitee Mirror](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v1.1.2) · [User Guide](docs/desktop-guide.md) · [简体中文](README.md)
 
 ## Key Features
 
@@ -28,10 +28,10 @@ A lightweight, local-first keyboard, mouse, app usage, and network activity moni
 
 Requires **Windows 10/11 x64** and Microsoft Edge WebView2 Evergreen Runtime:
 
-- **Installer**: run `InputFlux-Setup-v1.1.1-x64.exe`; data is stored in `data/` and upgrades automatically migrate legacy PulseTrace data, collector services, and startup entries.
-- **Portable**: extract `InputFlux-v1.1.1-x64.zip` completely and run `InputFlux.exe`.
+- **Installer**: run `InputFlux-Setup-v1.1.2-x64.exe`; data is stored in `data/` and upgrades automatically migrate legacy PulseTrace data, collector services, and startup entries.
+- **Portable**: extract `InputFlux-v1.1.2-x64.zip` completely and run `InputFlux.exe`.
 
-[v1.1.1 Release Notes](docs/releases/v1.1.1.md) · [User Guide](docs/desktop-guide.md) · [Performance](docs/performance.md) · [Build from Source](docs/build.md) · [Measurement Limits](docs/traffic-rankings.md)
+[v1.1.2 Release Notes](docs/releases/v1.1.2.md) · [User Guide](docs/desktop-guide.md) · [Performance](docs/performance.md) · [Build from Source](docs/build.md) · [Measurement Limits](docs/traffic-rankings.md)
 
 ## License
 
