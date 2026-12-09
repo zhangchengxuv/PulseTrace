@@ -81,7 +81,7 @@ function renderMouseInsights(container,records,selection,names,model){
  const distance=wheel?insightText(metres>=1000?'distance_km':'distance_m',
   {value:insightNumber(metres>=1000?metres/1000:metres,metres>=1000?2:3)}):'—';
  const distancePanel=panel(insightText('wheel_title'),el('strong',{class:'insight-number'},distance),
-  wheel?el('p',{class:'insight-secondary-counts'},insightText('wheel_reference',{value:insightNumber(metres/PulseInsights.trackMetres,6)})):null,
+  wheel?el('p',{class:'insight-secondary-counts'},insightText('wheel_reference',{value:insightNumber(metres/PulseInsights.trackMetres,2)})):null,
   el('p',{class:'muted insight-note'},insightText('wheel_note',{millimetres:PulseInsights.scrollStepMetres*1000})),
   wheel?.fallback?el('p',{class:'muted insight-note'},insightText('wheel_fallback')):null);
  const items=model.buttons.filter(item=>item.id==='left'||item.id==='right')

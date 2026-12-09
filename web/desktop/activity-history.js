@@ -128,7 +128,7 @@ function createActivityHistory(){
    }
    pending=Promise.all([historyReading,recent&&rpc('get_activity',recent)]).then(([before,after])=>{
     if(id!==revision)return;
-    if(!live()){key='';return;}
+    if(!live()){key='';if(host.firstElementChild?.getAttribute('role')==='status')host.replaceChildren();return;}
     const rows=[...(before?.rows||[]),...(after?.rows||[])];
     const day=PulseDate.parts(request.to-1,request.time_zone).day;
     const signature=JSON.stringify([request.time_zone,request.from,day,request.metric,rows]);

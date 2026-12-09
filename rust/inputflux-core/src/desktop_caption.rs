@@ -83,7 +83,7 @@ fn apply_win10_acrylic_fallback(hwnd: HWND, enable: bool, dark: bool) -> bool {
         }
         // Try Win10 1803+ Acrylic (4) first, then classic Win10 BlurBehind (3).
         for (state, flags, color) in [
-            (4u32, 2u32, if dark { 0x9916_1412 } else { 0x99F8_F7F6 }),
+            (4u32, 2u32, if dark { 0x9914_1211 } else { 0x99F8_F7F6 }),
             (3u32, 0u32, 0u32),
         ] {
             let mut policy = AccentPolicy {
@@ -217,11 +217,7 @@ impl CaptionBar {
             // SAFETY: read-only system color lookup.
             unsafe { GetSysColor(COLOR_WINDOW) }
         } else if self.dark {
-            if self.active {
-                rgb(17, 18, 20)
-            } else {
-                rgb(19, 20, 23)
-            }
+            rgb(17, 18, 20)
         } else {
             rgb(246, 247, 248)
         }
@@ -363,11 +359,7 @@ impl CaptionBar {
                 cyBottomHeight: 0,
             }
         };
-        let bg = COLORREF(if win11_acrylic {
-            0xFFFF_FFFE
-        } else {
-            self.background()
-        });
+        let bg = COLORREF(self.background());
         // SAFETY: updates DWM frame margins and caption color on live window.
         unsafe {
             let _ = DwmExtendFrameIntoClientArea(hwnd, &margin);

@@ -19,7 +19,7 @@ button{border-radius:var(--radius-button);padding:9px 15px}input,select{border-r
 @media(min-width:701px){.range-shell>summary{display:none}}
 #error{margin:0 0 10px;max-height:100px;overflow:auto}
 .panel{border-radius:var(--radius-card);box-shadow:0 5px 20px var(--shadow);padding:18px 20px;margin-bottom:16px;scroll-margin-top:calc(var(--toolbar-height,130px) + 12px)}
-.card{border-radius:var(--radius-kpi);min-height:116px;box-shadow:0 3px 12px var(--shadow)}
+.card{border-radius:var(--radius-kpi);box-shadow:0 3px 12px var(--shadow)}
 .kpi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-bottom:18px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .kpi{background:transparent;border:0;border-radius:0;padding:14px 18px;min-width:0;box-shadow:none;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .kpi:nth-child(3n){border-right:0}
