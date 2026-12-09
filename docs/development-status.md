@@ -1,5 +1,10 @@
 # PulseTrace 开发状态
 
+## v1.0.2 发版准备与双源发布（2026-12-09）
+
+- 将 `cmake/version.cmake` 升至 `1.0.2`，新增双语发布说明 `docs/releases/v1.0.2.md`，更新 `README.md` 与 `README_EN.md`。
+- 重建 Portable LLVM x64 Release 产物，生成便携版 `PulseTrace-v1.0.2-x64.zip`、安装版 `PulseTrace-Setup-v1.0.2-x64.exe` 及 `.sha256` 与 `SHA256SUMS.txt`，并通过纯净 PATH 便携启动与 README 301 项检查。
+
 ## 总览及同类页面吸顶栏、校园网卡片、趋势图表与侧栏对比度优化（2026-12-09）
 
 - **顶部吸顶栏与筛选栏**（`style.css`、`immersive.css`、`product.css`、`range-controls.js`、`index.html`）：提高滚动吸顶栏背景不透明度（深色毛玻璃 `rgba(16,18,22,.86)`、浅色毛玻璃 `rgba(244,246,249,.88)`）与 `backdrop-filter: blur(18px)`，底部增加微弱分割线；将 7 个快捷时间按钮收起为统一单行下拉选择器（`.range-preset-select`），消除「查询」按钮换行；将「查询」设为实心主题色主按钮（`.range-query-btn`），右上角「暂停监测／开始监测」改为次级描边按钮（`#toggle.secondary`）。
