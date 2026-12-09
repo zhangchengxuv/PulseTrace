@@ -476,7 +476,11 @@ int main() {
             std::filesystem::create_directories(broken / "monitor.db");
             CoreService core(broken);
             core.start();
-            for (int i = 0; i < 30 && core.status().value("storage_error", "").empty(); ++i)
+            // Storage initialization follows asynchronous source configuration
+            // and the first native network observation; do not assume 1.5 s.
+            const auto diagnostic_deadline = GetTickCount64() + 5000;
+            while (core.status().value("storage_error", "").empty() &&
+                   GetTickCount64() < diagnostic_deadline)
                 std::this_thread::sleep_for(std::chrono::milliseconds(50));
             require(!rpc(core, "get_status").value("storage_error", "").empty(),
                     "storage startup failure remains diagnosable");
