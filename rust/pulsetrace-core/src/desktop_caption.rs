@@ -79,12 +79,12 @@ impl CaptionBar {
             unsafe { GetSysColor(COLOR_WINDOW) }
         } else if self.dark {
             if self.active {
-                rgb(7, 19, 33)
+                rgb(17, 18, 20)
             } else {
-                rgb(9, 22, 37)
+                rgb(19, 20, 23)
             }
         } else {
-            rgb(248, 247, 252)
+            rgb(246, 247, 248)
         }
     }
 
@@ -93,9 +93,9 @@ impl CaptionBar {
             // SAFETY: read-only system color lookup.
             unsafe { GetSysColor(COLOR_WINDOWTEXT) }
         } else if self.dark {
-            rgb(239, 247, 252)
+            rgb(236, 238, 241)
         } else {
-            rgb(48, 53, 79)
+            rgb(24, 26, 31)
         }
     }
 

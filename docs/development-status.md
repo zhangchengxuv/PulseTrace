@@ -1,5 +1,11 @@
 # PulseTrace 开发状态
 
+## 前端视觉去 AI 化与侧栏功能层级整理（2026-12-09）
+
+- 替换原有高饱和深海蓝／紫罗兰配色、16px 大圆角与胶囊按钮，改为克制的原生 Windows 中性石墨／浅纸面色板（深色 `#111214`/`#16181b`/`#1c1e22`，浅色 `#f6f7f8`/`#eff0f2`/`#ffffff`，辅以低噪蓝／青绿双色数据序列与 6–8px 利落圆角），同步调整 Rust `desktop_caption.rs` 原生标题栏色值与启动页背景。
+- 侧栏改为分层结构：顶部主视图（总览／历史）、「输入」分组（键盘／鼠标）、「系统」分组（网络／应用／音乐），并将「设置」固定于底部，去除品牌副标与冗余间距，提升信息密度与工具感；双语切换同步更新分组标签，保留既有页面路由与 RPC。
+- Release `PulseTrace.exe` 重建完成，`navigation_atomic_replacement`、`frontend_local_asset_loading`、`bilingual_resource_coverage`（3／3）通过。下一步继续完成剩余桌面宿主（WebView2／校园网窗口／主窗口）的 Rust 迁移。
+
 ## Rust 桌面工具、自启、标题栏与维护程序迁移（2026-12-09）
 
 - 安装路径校验与 ACL 权限封口（`desktop_security.rs`）、Windows Run 注册表／计划任务自启与早期失败日志（`desktop_startup.rs`）、DWM 标题栏／系统主题／无障碍状态与帧捕获（`desktop_caption.rs`）、以及 `PulseTraceMaintenance` 全部子命令（优雅关闭、Restart Manager 静默、在线备份／导入、自启保留与 WebView2 运行时探测，`desktop_maintenance.rs`）已迁入 Rust；对应 C++ 文件收缩为薄转发层。

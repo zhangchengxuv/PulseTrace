@@ -5,6 +5,7 @@ function syncLanguage(){
  for(const node of document.querySelectorAll('[data-i18n-aria]'))node.setAttribute('aria-label',tr(node.dataset.i18nAria));
  PulseZen.relabel();
  for(const b of document.querySelectorAll('nav button')){b.title=names[b.dataset.page];b.setAttribute('aria-label',b.title);b.querySelector('.nav-text').textContent=b.title;}
+ for(const g of document.querySelectorAll('.nav-group-label')){g.textContent=PulseI18n.locale==='en-US'?g.dataset.groupEn:g.dataset.groupZh;}
  if(!PulseDatePicker.current&&rangeRoot){rangeRoot.remove();rangeRoot=null;}
  renderKey='';
 }
