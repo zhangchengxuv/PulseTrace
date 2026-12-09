@@ -10,7 +10,7 @@ fn uint(v: &Value, key: &str) -> u64 {
 fn sane(s: &str, max: usize) -> bool {
     s.len() <= max && !s.bytes().any(|c| c < 32 || c == 127)
 }
-fn identity(raw: &str, reported: &str) -> Value {
+pub(crate) fn identity(raw: &str, reported: &str) -> Value {
     if !sane(raw, 2048) || !sane(reported, 256) {
         return json!({"key":"unknown","name":"","path":"","attribution":"unknown"});
     }
@@ -293,6 +293,10 @@ impl Accumulator {
                 Ok(Value::Null)
             }
             "identity" => Ok(identity(text(p, "path"), text(p, "name"))),
+            #[cfg(all(windows, feature = "native-windows"))]
+            "icon" => Ok(json!(crate::icons_native::application_icon(text(
+                p, "path"
+            )))),
             "domain" => Ok(json!(domain(text(p, "host")))),
             _ => Err("Unknown ranking operation".into()),
         }

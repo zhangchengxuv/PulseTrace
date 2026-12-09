@@ -33,6 +33,8 @@ mod core_worker;
 #[cfg(feature = "sqlite")]
 mod database;
 mod ffi;
+#[cfg(all(windows, feature = "native-windows"))]
+mod icons_native;
 mod input_snapshot;
 pub mod keyboard;
 mod models;

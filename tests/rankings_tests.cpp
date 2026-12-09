@@ -11,6 +11,7 @@
 #include <iostream>
 #include <thread>
 using namespace pulsetrace;
+namespace reference_icons {std::string application_icon(const std::string&);}
 namespace {
 unsigned checks{};
 void check(bool condition,const char *message){++checks;if(!condition)throw std::runtime_error(message);}
@@ -47,6 +48,17 @@ void model(){
  auto bad=b;bad["upload"]=-1;rejects([&]{tracker.consume(document(Json::array({bad})),104000,true,bins);},"negative byte counter rejected");bad["upload"]=9007199254740992ULL;rejects([&]{tracker.consume(document(Json::array({bad})),104000,true,bins);},"non-exact JSON counter rejected");
  for(const char *type:{"get_rankings","get_ranking_icon","set_mihomo_secret","get_ranking_status","clear_ranking_domains"}){
   Json p=type==std::string("get_rankings")?Json{{"from",1},{"to",2},{"source","mihomo"},{"kind","app"},{"family",0}}:type==std::string("get_ranking_icon")?Json{{"source","mihomo"},{"key","exe:c:\\fixture.exe"}}:type==std::string("set_mihomo_secret")?Json{{"secret","fixture"}}:type==std::string("clear_ranking_domains")?Json{{"confirmation","DELETE"}}:Json::object();validate_request({{"type",type},{"request_id",1},{"params",p}});p["unexpected"]=true;rejects([&]{validate_request({{"type",type},{"request_id",1},{"params",p}});},"strict ranking bridge parameters");}
+}
+void icon_parity(const std::filesystem::path& root){
+ wchar_t exe[32768]{};GetModuleFileNameW(nullptr,exe,32768);const auto program=std::filesystem::path(exe).parent_path()/"PulseTrace.exe";
+ const auto compare=[](const std::string& path){const auto icon=application_icon(path);check(icon==reference_icons::application_icon(path),"Rust PNG matches frozen native extraction");check(icon.find('\0')==std::string::npos,"icon has no NUL");return icon;};
+ const auto utf8=[](const std::filesystem::path& path){const auto bytes=path.u8string();return std::string(bytes.begin(),bytes.end());};
+ check(!compare(utf8(program)).empty(),"real application icon available");
+ check(compare(utf8(program.parent_path()/"unused"/".."/program.filename()))==compare(utf8(program)),"lexical local path keeps identical icon");
+ for(const char* path:{"","relative.exe","https://example.invalid/a.exe","\\\\invalid.example\\share\\a.exe","C:\\missing-fixture.exe","C:\\fixture.txt","C:\\invalid\n.exe"})check(compare(path).empty(),"invalid or unavailable executable has no icon");
+ const auto directory=root/std::filesystem::path(L"icon-\x6d4b\x8bd5");std::filesystem::create_directories(directory);const auto copied=directory/std::filesystem::path(L"\x56fe\x6807.EXE");std::filesystem::copy_file(program,copied);
+ check(compare(utf8(copied))==compare(utf8(program)),"Unicode path and uppercase executable suffix preserve PNG");
+ const auto corrupt=directory/"invalid.exe";{std::ofstream file(corrupt,std::ios::binary);file<<"synthetic non-PE fixture";}check(compare(utf8(corrupt)).empty(),"malformed executable has no icon");
 }
 struct Server {
  SOCKET listener{INVALID_SOCKET};unsigned short port{};std::thread worker;std::atomic<bool> quit{false},hold{false},held{false};std::atomic<unsigned> calls{},value{0};std::atomic<int> mode{0};
@@ -99,4 +111,4 @@ void provider(const std::filesystem::path &root){
  service.stop();service.set_secret("");check(!std::filesystem::exists(root/"mihomo.secret"),"explicit credential removal");
 }
 }
-int main(){try{WSADATA w{};WSAStartup(MAKEWORD(2,2),&w);const auto root=std::filesystem::current_path()/"data"/"tests"/("rankings-"+std::to_string(GetCurrentProcessId())+"-"+std::to_string(GetTickCount64()));std::filesystem::create_directories(root);model();persistence(root);const auto service=root/"provider";std::filesystem::create_directories(service);provider(service);WSACleanup();std::cout<<checks<<" ranking model, migration, bridge and loopback provider checks passed\n";return 0;}catch(const std::exception &e){std::cerr<<"FAIL after "<<checks<<": "<<e.what()<<'\n';return 1;}}
+int main(){try{WSADATA w{};WSAStartup(MAKEWORD(2,2),&w);const auto root=std::filesystem::current_path()/"data"/"tests"/("rankings-"+std::to_string(GetCurrentProcessId())+"-"+std::to_string(GetTickCount64()));std::filesystem::create_directories(root);model();icon_parity(root);persistence(root);const auto service=root/"provider";std::filesystem::create_directories(service);provider(service);WSACleanup();std::cout<<checks<<" ranking model, migration, bridge and loopback provider checks passed\n";return 0;}catch(const std::exception &e){std::cerr<<"FAIL after "<<checks<<": "<<e.what()<<'\n';return 1;}}

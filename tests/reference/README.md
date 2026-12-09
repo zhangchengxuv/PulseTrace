@@ -34,3 +34,9 @@ Keep them independent from the Rust implementation. The differential replay
 covers capacity limits, reset/removal/copy behavior, invalid input, clock and
 retention boundaries, minute rollups, truncated link/IP headers and every packet
 classification. All inputs are deterministic synthetic data.
+
+Local executable icon extraction was frozen from `483fcc4`. Only the namespace
+and its qualification change; both versions use the same Windows GDI+ PNG codec.
+The ranking executable compares exact data URIs for the built PulseTrace resource,
+synthetic malformed files, Unicode paths and rejected locations. It never runs a
+fixture executable or reads a user's traffic or input history.
