@@ -7,6 +7,51 @@ use std::slice;
 
 #[cfg(all(windows, feature = "native-windows"))]
 #[unsafe(no_mangle)]
+unsafe extern "C" fn pt_update_file(
+    operation: u32,
+    path: *const u16,
+    path_len: usize,
+    pin: *const u8,
+    pin_len: usize,
+    callback: unsafe extern "C" fn(bool, *const u8, usize, *mut std::ffi::c_void),
+    context: *mut std::ffi::c_void,
+) {
+    use std::{ffi::OsString, os::windows::ffi::OsStringExt, path::PathBuf};
+    let result = (|| -> crate::models::Answer {
+        // SAFETY: caller lends a native Windows path and pin for this call.
+        let (path, pin) = unsafe {
+            (
+                if path_len == 0 {
+                    &[]
+                } else {
+                    slice::from_raw_parts(path, path_len)
+                },
+                if pin_len == 0 {
+                    &[]
+                } else {
+                    slice::from_raw_parts(pin, pin_len)
+                },
+            )
+        };
+        let path = &path[..path.iter().position(|c| *c == 0).unwrap_or(path.len())];
+        let path = PathBuf::from(OsString::from_wide(path));
+        Ok(match operation {
+            0 => serde_json::json!(crate::update_security::sha256_file(&path)?),
+            1 => serde_json::json!(crate::update_security::trusted_installer(&path, pin)),
+            2 => serde_json::json!(crate::update_security::pe64(&path)),
+            _ => return Err("Invalid update file operation".into()),
+        })
+    })();
+    let (ok, value) = match result {
+        Ok(value) => (true, value.to_string()),
+        Err(error) => (false, error),
+    };
+    // SAFETY: noexcept callback copies result synchronously and retains no pointer.
+    unsafe { callback(ok, value.as_ptr(), value.len(), context) };
+}
+
+#[cfg(all(windows, feature = "native-windows"))]
+#[unsafe(no_mangle)]
 unsafe extern "C" fn pt_update_feed(
     channel: *const u8,
     channel_len: usize,

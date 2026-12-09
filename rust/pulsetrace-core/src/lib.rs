@@ -67,4 +67,6 @@ mod update;
 #[cfg(all(windows, feature = "native-windows"))]
 mod update_native;
 #[cfg(all(windows, feature = "native-windows"))]
+mod update_security;
+#[cfg(all(windows, feature = "native-windows"))]
 mod usage_native;

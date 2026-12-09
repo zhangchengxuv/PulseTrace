@@ -45,3 +45,8 @@ The Atom version-only fallback was frozen from `5a4eab0`. Its XmlLite parsing,
 namespace/path checks and errors remain independent; SemVer uses the separately
 validated public model. Feed parity includes original byte encodings, prohibited
 DTDs, depth/size limits and stable/preview filtering. No external entity is read.
+
+Installer SHA-256, PE64 and WinTrust primitives were frozen from `85abedf`, with
+only namespace isolation and a test accessor for the private PE checker. Native
+comparisons use synthetic files and the original revocation/publisher policy;
+they never execute an installer or add a certificate to a system trust store.
