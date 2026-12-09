@@ -255,8 +255,12 @@ impl Capture {
         Arc::as_ptr(&self.shared).cast()
     }
     pub(crate) fn for_identity(identity: Identity, window: Arc<Window>) -> Self {
-        let mut capture = Self::new();
+        let mut capture = Self::with_window(window);
         capture.policy = Some(identity);
+        capture
+    }
+    pub(crate) fn with_window(window: Arc<Window>) -> Self {
+        let mut capture = Self::new();
         if let Some(shared) = Arc::get_mut(&mut capture.shared) {
             shared.window = window;
         }

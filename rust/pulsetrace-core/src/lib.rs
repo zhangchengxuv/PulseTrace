@@ -53,6 +53,8 @@ mod process_data;
 mod process_native;
 mod protocol;
 mod rankings;
+#[cfg(all(windows, feature = "sqlite"))]
+mod rankings_native;
 mod settings;
 #[cfg(feature = "sqlite")]
 mod sqlite;

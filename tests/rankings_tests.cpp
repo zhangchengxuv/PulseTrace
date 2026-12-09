@@ -1,5 +1,6 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <wincrypt.h>
 #include "pulsetrace/traffic_rankings.hpp"
 #include "pulsetrace/core_service.hpp"
 #include "pulsetrace/protocol.hpp"
@@ -48,10 +49,11 @@ void model(){
   Json p=type==std::string("get_rankings")?Json{{"from",1},{"to",2},{"source","mihomo"},{"kind","app"},{"family",0}}:type==std::string("get_ranking_icon")?Json{{"source","mihomo"},{"key","exe:c:\\fixture.exe"}}:type==std::string("set_mihomo_secret")?Json{{"secret","fixture"}}:type==std::string("clear_ranking_domains")?Json{{"confirmation","DELETE"}}:Json::object();validate_request({{"type",type},{"request_id",1},{"params",p}});p["unexpected"]=true;rejects([&]{validate_request({{"type",type},{"request_id",1},{"params",p}});},"strict ranking bridge parameters");}
 }
 struct Server {
- SOCKET listener{INVALID_SOCKET};unsigned short port{};std::thread worker;std::atomic<bool> quit{false};std::atomic<unsigned> calls{},value{0};std::atomic<int> mode{0};
+ SOCKET listener{INVALID_SOCKET};unsigned short port{};std::thread worker;std::atomic<bool> quit{false},hold{false},held{false};std::atomic<unsigned> calls{},value{0};std::atomic<int> mode{0};
  Server(){listener=socket(AF_INET,SOCK_STREAM,0);sockaddr_in address{};address.sin_family=AF_INET;address.sin_addr.s_addr=htonl(INADDR_LOOPBACK);check(bind(listener,reinterpret_cast<sockaddr*>(&address),sizeof(address))==0,"loopback fixture bind");int size=sizeof(address);getsockname(listener,reinterpret_cast<sockaddr*>(&address),&size);port=ntohs(address.sin_port);listen(listener,4);
   worker=std::thread([this]{while(!quit){fd_set set;FD_ZERO(&set);FD_SET(listener,&set);timeval timeout{0,100000};if(select(0,&set,nullptr,nullptr,&timeout)<=0)continue;SOCKET client=accept(listener,nullptr,nullptr);if(client==INVALID_SOCKET)continue;DWORD wait=1000;setsockopt(client,SOL_SOCKET,SO_RCVTIMEO,reinterpret_cast<char*>(&wait),sizeof(wait));char request[4096]{};int got=recv(client,request,sizeof(request)-1,0);++calls;
    const std::string text(request,got>0?got:0);const bool authorized=text.find("Authorization: Bearer fixture-secret")!=std::string::npos;const bool route=text.starts_with("GET /connections HTTP/");
+   if(hold){held=true;const auto deadline=GetTickCount64()+1200;while(hold&&!quit&&GetTickCount64()<deadline)Sleep(5);}
    const auto current=value.fetch_add(100);auto c=connection("controlled","C:\\Fixture\\client.exe","controlled.example","127.0.0.1",current,current*2);const auto body=mode==2?std::string("bad-json"):document(Json::array({c})).dump();
    const int status=!authorized||mode==1?401:!route?404:mode==3?302:200;std::string response="HTTP/1.1 "+std::to_string(status)+" Fixture\r\nConnection: close\r\nContent-Type: application/json\r\nLocation: http://192.0.2.1/forbidden\r\nContent-Length: "+std::to_string(body.size())+"\r\n\r\n"+body;send(client,response.data(),static_cast<int>(response.size()),0);closesocket(client);
   }});
@@ -71,8 +73,16 @@ void persistence(const std::filesystem::path &root){
  {DatabaseManager db(file);check(db.rankings(100,101,"mihomo","app").size()==1,"restart persistence");db.prune_rankings(101);check(db.rankings(100,101,"mihomo","app").empty()&&db.query(100,101,1).size()==1,"ranking retention independent of counts");}
 }
 void provider(const std::filesystem::path &root){
+ // A credential produced by the previous C++ implementation must remain usable.
+ std::string legacy="fixture-secret";DATA_BLOB in{static_cast<DWORD>(legacy.size()),reinterpret_cast<BYTE*>(legacy.data())},out{};
+ check(CryptProtectData(&in,L"PulseTrace Mihomo controller",nullptr,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&out),"legacy DPAPI fixture");
+ {std::ofstream file(root/"mihomo.secret",std::ios::binary);file.write(reinterpret_cast<char*>(out.pbData),out.cbData);}LocalFree(out.pbData);
  Server server;TrafficRankings service(root);Json cfg={{"ranking_mihomo_enabled",true},{"ranking_domains_enabled",true},{"mihomo_controller","http://127.0.0.1:"+std::to_string(server.port)}};
+ check(service.status()["has_secret"]==true,"Rust reads existing C++ DPAPI credential");
  Sleep(100);check(server.calls==0,"disabled provider makes no request");service.set_secret("fixture-secret");std::ifstream encrypted(root/"mihomo.secret",std::ios::binary);const std::string ciphertext((std::istreambuf_iterator<char>(encrypted)),{});encrypted.close();check(!ciphertext.empty()&&ciphertext.find("fixture-secret")==std::string::npos,"DPAPI credential not plaintext");check(service.status().dump().find("fixture-secret")==std::string::npos,"status never leaks credential");
+ DATA_BLOB protected_blob{static_cast<DWORD>(ciphertext.size()),reinterpret_cast<BYTE*>(const_cast<char*>(ciphertext.data()))},plain{};LPWSTR description{};
+ check(CryptUnprotectData(&protected_blob,&description,nullptr,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&plain),"C++ reads Rust DPAPI credential");
+ const bool compatible=std::string(reinterpret_cast<char*>(plain.pbData),plain.cbData)==legacy&&description&&std::wstring(description)==L"PulseTrace Mihomo controller";SecureZeroMemory(plain.pbData,plain.cbData);LocalFree(plain.pbData);LocalFree(description);check(compatible,"DPAPI plaintext and description preserved");
  service.configure(cfg,true);check(wait([&]{return total(service.rows(),"app","download")>=200;}),"real loopback HTTP polling delta");check(total(service.rows(),"domain","download")>0,"explicit domain history");check(!service.rates().empty(),"current sampled rates");
  service.configure(cfg,false);const auto paused=service.rows();Sleep(2200);check(service.rows()==paused&&service.rates().empty(),"pause excludes data and rates");
  server.mode=1;service.configure(cfg,true);check(wait([&]{return service.status().value("mihomo",Json::object()).value("state","")=="controller_auth";}),"authentication rejection surfaced");
@@ -80,6 +90,12 @@ void provider(const std::filesystem::path &root){
  server.mode=2;check(wait([&]{return service.status().value("mihomo",Json::object()).value("state","")=="controller_document";}),"malformed response surfaced");
  server.mode=0;check(wait([&]{return service.status().value("mihomo",Json::object()).value("state","")=="observing";}),"API recovers after outage");
  service.configure(cfg,false);service.clear(true);Sleep(2200);check(total(service.rows(),"domain","download")==0&&total(service.rows(),"app","download")>0,"clear cannot resurrect in-flight domain data");
+ std::atomic<bool> concurrent_ok{true};std::vector<std::thread> callers;
+ for(int role=0;role<4;++role)callers.emplace_back([&,role]{try{for(int i=0;i<100;++i){if(role==0){service.configure(cfg,false);service.clear(true);service.persisted_before(0);}else if(service.status()["monitoring"]!=false||!service.rates().empty()||service.rows().empty())concurrent_ok=false;}}catch(...){concurrent_ok=false;}});
+ for(auto &caller:callers)caller.join();check(concurrent_ok,"concurrent C++ adapter queries and configuration");check(service.quiesce(cfg),"paused generation acknowledged after concurrent calls");
+ server.hold=true;service.configure(cfg,true);check(wait([&]{return server.held.load();}),"controlled in-flight response held");const auto before=service.rows();
+ auto pause=std::async(std::launch::async,[&]{service.configure(cfg,false);return service.status()["monitoring"]==false&&service.rates().empty();});const bool immediate=pause.wait_for(std::chrono::milliseconds(500))==std::future_status::ready;server.hold=false;
+ check(pause.get()&&immediate,"pause and queries do not wait for blocked HTTP");check(service.quiesce(cfg)&&service.rows()==before,"stale in-flight response discarded and paused epoch acknowledged");
  service.stop();service.set_secret("");check(!std::filesystem::exists(root/"mihomo.secret"),"explicit credential removal");
 }
 }

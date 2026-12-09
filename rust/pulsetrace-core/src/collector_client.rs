@@ -395,7 +395,10 @@ pub(crate) struct Process {
 }
 impl Process {
     pub fn new() -> Self {
-        let local = process_native::Capture::new();
+        Self::with_window(Arc::new(Window::default()))
+    }
+    pub(crate) fn with_window(window: Arc<Window>) -> Self {
+        let local = process_native::Capture::with_window(window);
         let mut remote = Remote::new(Kind::Process);
         if let Some(remote) = &mut remote {
             remote.window = Some(local.window());

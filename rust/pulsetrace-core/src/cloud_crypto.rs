@@ -319,6 +319,9 @@ pub fn crypt(data: &[u8], password: &str, encrypt: bool) -> Result<Vec<u8>, Stri
     Ok(out)
 }
 pub fn protect(bytes: &[u8], encrypt: bool) -> Result<Vec<u8>, String> {
+    protect_named(bytes, encrypt, "PulseTrace cloud")
+}
+pub(crate) fn protect_named(bytes: &[u8], encrypt: bool, label: &str) -> Result<Vec<u8>, String> {
     let input = Blob {
         len: u32::try_from(bytes.len()).map_err(|_| "CLOUD_FILE_SIZE_OR_READ_FAILED")?,
         data: bytes.as_ptr().cast_mut(),
@@ -327,7 +330,7 @@ pub fn protect(bytes: &[u8], encrypt: bool) -> Result<Vec<u8>, String> {
         len: 0,
         data: ptr::null_mut(),
     };
-    let desc = wide("PulseTrace cloud");
+    let desc = wide(label);
     // SAFETY: DPAPI borrows input and allocates output via LocalAlloc. UI is
     // forbidden. The returned buffer is copied, wiped and freed before return.
     unsafe {
@@ -360,7 +363,11 @@ pub fn protect(bytes: &[u8], encrypt: bool) -> Result<Vec<u8>, String> {
             }
             .into());
         }
-        let borrowed = std::slice::from_raw_parts_mut(output.data, output.len as usize);
+        let borrowed = if output.len == 0 {
+            &mut []
+        } else {
+            std::slice::from_raw_parts_mut(output.data, output.len as usize)
+        };
         let result = borrowed.to_vec();
         wipe(borrowed);
         LocalFree(output.data.cast());

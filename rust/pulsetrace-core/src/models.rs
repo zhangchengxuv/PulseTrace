@@ -455,6 +455,8 @@ impl Music {
 }
 
 pub enum Model {
+    #[cfg(all(windows, feature = "sqlite"))]
+    Traffic(Box<crate::rankings_native::Capture>),
     #[cfg(all(windows, feature = "native-windows"))]
     UsageNative(Box<crate::usage_native::Capture>),
     ProcessData(crate::process_data::Data),
@@ -484,6 +486,10 @@ pub enum Model {
 impl Model {
     pub fn new(kind: u32) -> Option<Self> {
         match kind {
+            #[cfg(all(windows, feature = "sqlite"))]
+            21 => Some(Self::Traffic(Box::new(
+                crate::rankings_native::Capture::new(),
+            ))),
             #[cfg(all(windows, feature = "native-windows"))]
             20 => Some(Self::UsageNative(Box::new(
                 crate::usage_native::Capture::new(),
@@ -518,6 +524,8 @@ impl Model {
     }
     pub fn call(&mut self, operation: &str, p: &Value) -> Answer {
         match self {
+            #[cfg(all(windows, feature = "sqlite"))]
+            Self::Traffic(v) => v.call(operation, p),
             #[cfg(all(windows, feature = "native-windows"))]
             Self::UsageNative(v) => v.call(operation, p),
             Self::ProcessData(v) => v.call(operation, p),
@@ -554,6 +562,8 @@ impl Model {
     }
     pub fn duplicate(&self) -> Option<Self> {
         Some(match self {
+            #[cfg(all(windows, feature = "sqlite"))]
+            Self::Traffic(_) => return None,
             #[cfg(all(windows, feature = "native-windows"))]
             Self::UsageNative(_) => return None,
             Self::ProcessData(v) => Self::ProcessData(v.clone()),

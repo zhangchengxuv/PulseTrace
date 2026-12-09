@@ -585,15 +585,23 @@ unsafe extern "C" fn pt_model_call(
     context: *mut std::ffi::c_void,
 ) {
     let result = (|| -> crate::models::Answer {
-        // SAFETY: adapter lends length readable bytes and exclusive access to a
-        // live model. Neither reference is retained or used after the callback.
-        let (model, input) = unsafe { (model.as_mut(), slice::from_raw_parts(bytes, length)) };
-        let model = model.ok_or("Rust model unavailable")?;
+        // SAFETY: adapter lends length readable bytes for this synchronous call.
+        let input = unsafe { slice::from_raw_parts(bytes, length) };
         let request: serde_json::Value =
             serde_json::from_slice(input).map_err(|e| e.to_string())?;
         let operation = request["operation"]
             .as_str()
             .ok_or("Invalid model operation")?;
+        #[cfg(all(windows, feature = "sqlite"))]
+        // SAFETY: Traffic's variant is fixed for its entire owned handle lifetime.
+        // Its shared API uses only internal locks/atomics, including worker join;
+        // callers retain the handle until every concurrent API call completes.
+        if let Some(crate::models::Model::Traffic(capture)) = unsafe { model.as_ref() } {
+            return capture.call(operation, &request["params"]);
+        }
+        // SAFETY: all other models retain the adapter's exclusive-call contract.
+        // This short borrow is never used for the shared Traffic variant above.
+        let model = unsafe { model.as_mut() }.ok_or("Rust model unavailable")?;
         model.call(operation, &request["params"])
     })();
     let response = match result {
