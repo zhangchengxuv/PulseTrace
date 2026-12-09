@@ -38,7 +38,7 @@ pub fn endpoint(url: &str) -> Answer {
     Ok(json!({"host":if host=="[::1]"{"::1"}else{"127.0.0.1"},"port":port,"tls":tls}))
 }
 fn defaults() -> Value {
-    json!({"theme":"system","retention_days":30,"flush_seconds":30,"network_interface":"","close_to_tray":true,"capture_on_launch":false,
+    json!({"theme":"glass","retention_days":30,"flush_seconds":30,"network_interface":"","close_to_tray":true,"capture_on_launch":false,
         "config_version":1,"update_channel":"stable","update_source":"auto","check_updates_on_start":false,
         "taskbar_font":"Segoe UI Variable Text","taskbar_font_size":10,"taskbar_unit":"auto","taskbar_precision":1,"taskbar_upload_color":"#3498db","taskbar_download_color":"#8bc4ea","taskbar_offset_x":0,"taskbar_offset_y":0,"taskbar_mode":"embedded","taskbar_monitor":0,"taskbar_background":"transparent","language":"system",
         "ranking_windows_enabled":false,"ranking_mihomo_enabled":false,"ranking_domains_enabled":false,"ranking_retention_days":30,"mihomo_controller":"",

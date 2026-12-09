@@ -2013,7 +2013,7 @@ impl App {
         }
         let status = s.core_status();
         let lang = status["config"]["language"].as_str().unwrap_or("system");
-        let theme = status["config"]["theme"].as_str().unwrap_or("system");
+        let theme = status["config"]["theme"].as_str().unwrap_or("glass");
         set_ui_language(lang);
         s.caption.theme(theme);
         if s.caption.consume_changed()
@@ -2733,7 +2733,7 @@ fn run_app(instance: HINSTANCE, options: &Options) -> Result<i32, (&'static str,
         s.window = window;
         s.caption.create(window.0 as usize);
         s.caption
-            .theme(initial_cfg["theme"].as_str().unwrap_or("system"));
+            .theme(initial_cfg["theme"].as_str().unwrap_or("glass"));
     }
 
     if options.selftest {

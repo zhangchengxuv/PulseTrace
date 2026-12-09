@@ -40,7 +40,7 @@ function renderAutostart(host,group){
 }
 function settings(c){
  const groups={};for(const key of ['general','monitoring','campus','cloud','data','updates','about'])groups[key]=el('section',{class:'settings-section','data-settings-group':key},el('h3',{class:'settings-group-title'},tr('settings.'+key)));
- const cfg=state.config||{},general=el('div',{class:'settings-grid'}),monitor=el('div',{class:'settings-grid'}),theme=el('select',{},...[['system',tr('theme.system')],['light',tr('theme.pearl')],['dark',tr('theme.ocean')],['glass',tr('theme.glass')],['glass-light',tr('theme.glass_light')]].map(([v,t])=>el('option',{value:v},t)));theme.value=cfg.theme||'system';
+ const cfg=state.config||{},general=el('div',{class:'settings-grid'}),monitor=el('div',{class:'settings-grid'}),theme=el('select',{},...[['system',tr('theme.system')],['light',tr('theme.pearl')],['dark',tr('theme.ocean')],['glass',tr('theme.glass')],['glass-light',tr('theme.glass_light')]].map(([v,t])=>el('option',{value:v},t)));theme.value=cfg.theme||'glass';
  const themeHint=el('small',{class:'theme-backdrop-status',role:'status'});
  const renderThemeHint=status=>{const code=status||document.documentElement.dataset.backdrop||state.appearance?.backdrop_status||'off';const key=['win11_acrylic','win10_acrylic','disabled_by_system','unsupported'].includes(code)?'theme.backdrop.'+code:'';themeHint.textContent=(theme.value==='glass'||theme.value==='glass-light')&&key?tr(key):'';};
  globalThis.updateThemeStatusHint=renderThemeHint;

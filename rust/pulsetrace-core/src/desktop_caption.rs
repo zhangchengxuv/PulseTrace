@@ -248,7 +248,7 @@ impl CaptionBar {
         };
         // SAFETY: live top-level desktop window owned by caller.
         let _ = unsafe { DwmExtendFrameIntoClientArea(self.hwnd(), &margin) };
-        self.theme("system");
+        self.theme("glass");
         self.apply_attributes();
     }
 
