@@ -20,6 +20,9 @@ progress{width:min(100%,420px);height:8px;accent-color:var(--accent)}
 .settings-body .settings-grid label.checkbox{grid-column:auto}.settings-body [role=status]:empty{display:none}.settings-body .settings-form-actions>[role=status]{margin:0}.settings-body .settings-form-actions{margin-top:2px}
 .settings-body .checkbox span small{display:block;margin-top:2px;font-weight:400}
 
+.range-preset-select{min-width:104px;font-weight:500}
+.range-query-btn{background:var(--accent);color:#ffffff;border-color:transparent;font-weight:600;padding:7px 16px;white-space:nowrap;margin-left:auto}
+.range-query-btn:hover{filter:brightness(1.08)}
 .range-shortcuts{display:flex;flex-wrap:wrap;gap:4px}
 .range-shortcuts button{padding:5px 9px;border-radius:var(--radius-button);font-size:12px;background:transparent;border:1px solid var(--line);color:var(--muted)}
 .range-shortcuts button:hover{filter:none;background:var(--hover);color:var(--text)}

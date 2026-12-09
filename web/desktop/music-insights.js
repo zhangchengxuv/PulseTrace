@@ -64,16 +64,18 @@ function musicInsightTrend(){
    for(const band of playback.bands)ctx.fillRect(x(band.from),20,Math.max(1,x(band.to)-x(band.from)-1),baseline-20);
    ctx.globalAlpha=1;
   }
+  const scale=niceAxisScale(maximum,4),top=20,axisMax=scale.max;
   ctx.font='11px Segoe UI';
   ctx.fillStyle=css.getPropertyValue('--muted');
-  ctx.fillText(fmt(maximum),0,18);
-  ctx.strokeStyle=css.getPropertyValue('--chart-grid');
-  ctx.beginPath();ctx.moveTo(left,baseline);ctx.lineTo(right,baseline);ctx.stroke();
+  ctx.strokeStyle=css.getPropertyValue('--chart-grid-dash').trim()||css.getPropertyValue('--chart-grid');
+  ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){const y=Math.round(top+(baseline-top)*i/4)+0.5;ctx.save();ctx.setLineDash(i===4?[]:[4,4]);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();ctx.restore();ctx.textAlign='right';ctx.fillText(formatAxisCount(scale.step*(4-i)),left-6,y+4);}
+  ctx.textAlign='left';
   ctx.strokeStyle=ctx.fillStyle=css.getPropertyValue('--series-primary');
   ctx.lineWidth=2;ctx.beginPath();
   let previous;
   for(const {minute,presses} of points){
-   const px=x(Math.max(scope.from,minute)),py=baseline-presses/maximum*120;
+   const px=x(Math.max(scope.from,minute)),py=baseline-presses/axisMax*(baseline-top);
    if(previous==null||minute-previous>scope.bucket)ctx.moveTo(px,py);
    else ctx.lineTo(px,py);
    previous=minute;

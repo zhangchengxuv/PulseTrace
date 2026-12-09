@@ -28,15 +28,18 @@ function rangeControls(){
   rangeDraft={...rangeDraft,from:first,to:end,bucket:PulseRange.bucket(end-(value==='all'?historyFirst:first))};
   apply();
  };
- const shortcuts=[
+ const presetList=[
   ['today','range.today'],['60','ui.b3aaa02ea7f3'],['1440','ui.ab2c18802e55'],['10080','range.last7'],
   ['week','usage.this_week'],['month','range.month'],['all','range.all_short']
- ].map(([value,label])=>[value,el('button',{type:'button',class:'secondary',
-  'data-range-preset':value,onclick:()=>selectPreset(value)},tr(label))]);
+ ];
+ const preset=el('select',{class:'range-preset-select','aria-label':tr('range.shortcuts')},
+  ...presetList.map(([value,label])=>el('option',{value},tr(label))),
+  el('option',{value:'custom',hidden:true},'—'));
+ preset.onchange=()=>{if(preset.value!=='custom')selectPreset(preset.value);};
  function labels(){
   from.textContent=rangePreset==='all'?tr('range.all'):PulseDate.label(rangeDraft.from,draftZone());
   to.textContent=PulseDate.label(rangeDraft.to,draftZone());
-  for(const [value,button] of shortcuts)button.setAttribute('aria-pressed',String(!rangeDirty&&rangePreset===value));
+  preset.value=rangePreset;
   bucket.value=String(rangeDraft.bucket);bucket.disabled=rangePreset==='all';
   zone.value=draftZone();
  }
@@ -52,13 +55,12 @@ function rangeControls(){
   if(rangePreset!=='custom')rangeDraft.from=PulseDate.presetStart(rangePreset,rangeDraft.to,draftZone());
   apply();
  };
- const query=el('button',{type:'button',class:'secondary',onclick:apply},tr('ui.bcd6771e08ec'));
- const quick=el('div',{class:'range-shortcuts',role:'group','aria-label':tr('range.shortcuts')},shortcuts.map(([,button])=>button));
- const controls=el('div',{class:'range'},quick,from,el('span',{},tr('ui.65edbf9f1c67')),to,bucket,zone,query);
+ const query=el('button',{type:'button',class:'range-query-btn',onclick:apply},tr('ui.bcd6771e08ec'));
+ const controls=el('div',{class:'range'},preset,from,el('span',{},tr('ui.65edbf9f1c67')),to,bucket,zone,query);
  rangeRoot=el('details',{class:'range-shell'},el('summary',{},tr('ui.941251c489ee')),controls);
  rangeRoot.open=filterExpanded;
  rangeRoot.addEventListener('toggle',()=>{filterExpanded=rangeRoot.open;});
- rangeFields={from,to,bucket,query,zone,shortcuts,labels};
+ rangeFields={from,to,bucket,query,zone,preset,shortcuts:presetList,labels};
  labels();return rangeRoot;
 }
 function advanceLiveRange(){

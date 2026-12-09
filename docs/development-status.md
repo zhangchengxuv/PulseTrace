@@ -1,5 +1,13 @@
 # PulseTrace 开发状态
 
+## 总览及同类页面吸顶栏、校园网卡片、趋势图表与侧栏对比度优化（2026-12-09）
+
+- **顶部吸顶栏与筛选栏**（`style.css`、`immersive.css`、`product.css`、`range-controls.js`、`index.html`）：提高滚动吸顶栏背景不透明度（深色毛玻璃 `rgba(16,18,22,.86)`、浅色毛玻璃 `rgba(244,246,249,.88)`）与 `backdrop-filter: blur(18px)`，底部增加微弱分割线；将 7 个快捷时间按钮收起为统一单行下拉选择器（`.range-preset-select`），消除「查询」按钮换行；将「查询」设为实心主题色主按钮（`.range-query-btn`），右上角「暂停监测／开始监测」改为次级描边按钮（`#toggle.secondary`）。
+- **校园网门户卡片**（`campus-view.js`、`campus.css`，总览与网络页共用）：移除右侧流量明细底部重复的「总可用」汇总行；将图例色块放大为 `10px` 圆形高亮圆点并复用进度条对应分段色值。
+- **趋势图表取整与虚线网格**（`dashboard.js`、`product.js`、`app-usage.js`、`music-insights.js`）：统一接入 `niceAxisScale` 与 `formatAxisCount`（如 `0`、`15k`、`30k`、`45k`、`60k`）及低透明度水平虚线网格（`--chart-grid-dash`），覆盖总览、网络、键盘、鼠标、应用使用与音乐趋势图。
+- **侧栏对比度**（`style.css`）：提亮未选中导航项与「输入／系统」分组标题文字亮度（`--nav-text`、`--nav-group`），改善暗色与毛玻璃背景下的可读性。
+- **验证**：7 个修改后的 JS 文件通过 `node --check`，`desktop_assets` 重建与 `navigation_atomic_replacement`、`frontend_local_asset_loading`、`bilingual_resource_coverage`（3／3）通过；本次为普通提交，未创建新 Tag 或 Release。
+
 ## v1.0.1 发版准备与双源发布（2026-12-09）
 
 - 将 `cmake/version.cmake` 升至 `1.0.1`，新增双语发布说明 `docs/releases/v1.0.1.md`，更新 `README.md` 与 `README_EN.md`。

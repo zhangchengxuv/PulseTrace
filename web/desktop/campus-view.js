@@ -218,8 +218,7 @@ function campusOverviewContent(host,m){
  track.title=tr('campus.free_track');track.tabIndex=0;
  chart.append(track,...(m.segments.length?[]:[el('p',{class:'campus-chart-caption'},tr('campus.progress_unknown'))]),
   el('div',{class:'campus-legend'},...Object.entries(legendNames).map(([key,label])=>el('div',{'data-campus-part':key},
-   el('span',{},key==='used'?null:el('i',{class:'campus-swatch campus-tone-'+(key==='free_used'?'used':key),'aria-hidden':'true'}),tr(label)),el('strong',{},value(key))))),
-  el('div',{class:'campus-available-total',title:tr('campus.card.estimate')},el('span',{},tr('campus.total_available')),el('strong',{},value('total'))));
+   el('span',{},key==='used'?null:el('i',{class:'campus-swatch campus-tone-'+(key==='free_used'?'used':key),'aria-hidden':'true'}),tr(label)),el('strong',{},value(key))))));
  host.append(el('div',{class:'campus-overview-body'},metrics,chart));
  if(['auth','error','stale'].includes(m.status))host.append(el('p',{class:'campus-overview-notice'},tr(Object.values(m.values).some(v=>v!=null)?'campus.card.retained':'campus.card.empty_hint')));
  else if(['empty','partial','billing','unconfirmed'].includes(m.status))host.append(el('p',{class:'campus-overview-notice'},tr(m.status==='empty'?'campus.card.empty_hint':'campus.card.partial_hint')));

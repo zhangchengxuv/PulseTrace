@@ -20,14 +20,30 @@ function rememberRates(){const n=state.network||{},stamp=Number(state.heartbeat_
  liveRates.push({id,t:stamp/1000,up:Number(n.upload_bps||0),down:Number(n.download_bps||0)});if(liveRates.length>40)liveRates.shift();
 }
 function kpi(kind,title,value,side=null,foot=null){return el('article',{class:'kpi kpi-'+kind},el('div',{class:'kpi-head'},metricIcon(kind),el('span',{},title)),el('div',{class:'kpi-body'},el('div',{class:'kpi-number'},value),side),foot?el('div',{class:'kpi-foot'},foot):null);}
+function niceAxisScale(rawMax,divisions=4){
+ const target=Math.max(1,Number(rawMax)||1)/divisions;
+ const mag=Math.pow(10,Math.floor(Math.log10(target)));
+ const norm=target/mag;
+ const nice=[1,1.5,2,2.5,3,4,5,6,8,10].find(v=>v>=norm-1e-9)||10;
+ const step=nice*mag;
+ return {step,max:step*divisions};
+}
+function formatAxisCount(value){
+ const v=Math.round(Number(value)||0);
+ if(v===0)return '0';
+ if(v>=1e6){const m=v/1e6;return (Number.isInteger(m)?m:Number(m.toFixed(1)))+'M';}
+ if(v>=1e3){const k=v/1e3;return (Number.isInteger(k)?k:Number(k.toFixed(1)))+'k';}
+ return String(v);
+}
 function inputActivityChart(){
  const points=PulseDashboard.inputs(rows,range.bucket,96,true),host=panel(tr("ui.c92d238b742f")),legend=el('div',{class:'chart-legend'},el('span',{},el('i',{class:'key-mark'}),tr("ui.864200bbb241")),el('span',{},el('i',{class:'mouse-mark'}),tr("ui.f93ba1b7e928")));
  host.classList.add('input-chart');host.prepend(el('div',{class:'chart-heading'},host.querySelector('h3'),legend));host.querySelector('.chart-heading').title=tr("ui.2982ffca721a");host.querySelector('.chart-heading').tabIndex=0;
  if(!points.length){host.append(el('div',{class:'chart-empty'},state.monitoring?tr("ui.497c85690c4c"):tr("ui.f2b38c7b9fae")));return host;}
  const canvas=el('canvas',{'aria-label':tr("ui.e6f3f6627688")});host.append(canvas);
- watchCanvas(canvas,180,(ctx,w,h,style)=>{const first=points[0].minute,last=points.at(-1).minute,step=points[0].step,left=38,right=w-14,top=14,bottom=h-34,span=Math.max(step,last-first+step),max=Math.max(1,...points.flatMap(p=>[p.keyboard||0,p.mouse||0]));
-  ctx.font='11px Segoe UI';ctx.fillStyle=style.getPropertyValue('--muted');ctx.strokeStyle=style.getPropertyValue('--chart-grid');
-  for(let i=0;i<5;i++){const y=top+(bottom-top)*i/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();ctx.fillText(fmt(Math.round(max*(4-i)/4)),0,y+4);}
+ watchCanvas(canvas,180,(ctx,w,h,style)=>{const first=points[0].minute,last=points.at(-1).minute,step=points[0].step,left=42,right=w-14,top=14,bottom=h-34,span=Math.max(step,last-first+step),rawMax=Math.max(1,...points.flatMap(p=>[p.keyboard||0,p.mouse||0])),scale=niceAxisScale(rawMax,4),max=scale.max;
+  ctx.font='11px Segoe UI';ctx.fillStyle=style.getPropertyValue('--muted');ctx.strokeStyle=style.getPropertyValue('--chart-grid-dash').trim()||style.getPropertyValue('--chart-grid');ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){const y=Math.round(top+(bottom-top)*i/4)+0.5;ctx.save();ctx.setLineDash(i===4?[]:[4,4]);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();ctx.restore();ctx.textAlign='right';ctx.fillText(formatAxisCount(scale.step*(4-i)),left-6,y+4);}
+  ctx.textAlign='left';
   const slot=(right-left)*step/span,bw=Math.max(1,Math.min(10,slot*.29));
   for(const p of points){const x=left+(p.minute-first+step*.5)*(right-left)/span;
    for(const [key,color,offset]of [['keyboard','--series-primary',-bw-1],['mouse','--data-mouse',1]])if(p[key]!=null){const bh=p[key]/max*(bottom-top);ctx.fillStyle=style.getPropertyValue(color);ctx.fillRect(x+offset,bottom-bh,bw,bh);}}
