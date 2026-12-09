@@ -1,5 +1,11 @@
 # PulseTrace 开发状态
 
+## v1.0.0 发版准备与封包（2026-12-09）
+
+- 将单一版本源 `cmake/version.cmake` 升至 `1.0.0`，新增双语发布说明 `docs/releases/v1.0.0.md`，并更新 `README.md` 与 `README_EN.md` 的版本链接和技术栈说明。
+- 重建 Portable LLVM x64 Release 产物（`PulseTrace.exe`、`PulseTraceMaintenance.exe`、`PulseTraceCollector.exe` 均嵌入 `1.0.0` 版本元数据），生成便携版 `PulseTrace-v1.0.0-x64.zip`、安装版 `PulseTrace-Setup-v1.0.0-x64.exe` 及对应 `.sha256` 与 `SHA256SUMS.txt`。
+- 保留透明的验证边界说明：核心与前端／持久化／自启 16 项 CTest（含 23 项 Rust 单元）、README 301 项检查、Clippy 零告警及 `PulseTrace.exe`/`PulseTraceMaintenance.exe` 启动与 WebView2 渲染检查已通过；交互任务栏托盘恢复（`Shell_TrayWnd` 隔离）、管理员 UAC 后台采集服务安装与代码签名验证未在本次非提权无任务栏环境执行。
+
 ## 纯 Rust 主入口与全部桌面宿主迁移完成（2026-12-09）
 
 - 完成剩余桌面宿主迁入 Rust：新增 [webview2_abi.rs](file:///d:/05_Codex/PulseTrace/rust/pulsetrace-core/src/webview2_abi.rs)（基于固定 `WebView2.h` 精确 IID 与 vtable）、[desktop_i18n.rs](file:///d:/05_Codex/PulseTrace/rust/pulsetrace-core/src/desktop_i18n.rs)、[desktop_webview.rs](file:///d:/05_Codex/PulseTrace/rust/pulsetrace-core/src/desktop_webview.rs)、[desktop_campus.rs](file:///d:/05_Codex/PulseTrace/rust/pulsetrace-core/src/desktop_campus.rs)、[desktop_app.rs](file:///d:/05_Codex/PulseTrace/rust/pulsetrace-core/src/desktop_app.rs)，以及纯 Rust 二进制入口 `src/bin/pulsetrace.rs`（`#![windows_subsystem = "windows"]`）与 `src/bin/maintenance.rs`。

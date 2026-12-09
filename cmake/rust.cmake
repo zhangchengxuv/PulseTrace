@@ -69,6 +69,7 @@ add_custom_command(OUTPUT ${_rust_outputs}
   DEPENDS ${_rust_sources} ${_rust_native_sources} "${CMAKE_SOURCE_DIR}/Cargo.toml"
     "${CMAKE_SOURCE_DIR}/Cargo.lock" "${CMAKE_SOURCE_DIR}/rust/pulsetrace-core/Cargo.toml"
     "${CMAKE_SOURCE_DIR}/rust-toolchain.toml" "${CMAKE_SOURCE_DIR}/.cargo/config.toml"
+    "${CMAKE_SOURCE_DIR}/cmake/version.cmake"
   WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
   VERBATIM)
 add_custom_target(pulsetrace_rust_build DEPENDS ${_rust_outputs})

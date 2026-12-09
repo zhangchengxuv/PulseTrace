@@ -60,18 +60,18 @@
 
 ## 下载安装
 
-[GitHub v0.9.1](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v0.9.1) · [Gitee v0.9.1](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v0.9.1)
+[GitHub v1.0.0](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v1.0.0) · [Gitee v1.0.0](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v1.0.0)
 
 Windows 10/11 x64，需要 Microsoft Edge WebView2 Evergreen Runtime。
 
 - **安装版**：运行 `PulseTrace-Setup-*.exe`；数据在安装目录的 `data`，卸载默认保留。
 - **便携版**：完整解压 ZIP，保留 Web 资源、DLL 和 helper，运行 `PulseTrace.exe`。
 
-**v0.9.1** 修复 IPv4／IPv6 实时速率与 Windows 后台启动，沿用 SQLite schema 9。 [v0.9.1 发布说明](docs/releases/v0.9.1.md) · [v0.9.0 功能说明](docs/releases/v0.9.0.md) · [使用说明](docs/desktop-guide.md) · [源码构建](docs/build.md)
+**v1.0.0** 完成全量 Rust 重构与纯 Rust 主入口，整理界面色板与侧栏层级，沿用 SQLite schema 9。 [v1.0.0 发布说明](docs/releases/v1.0.0.md) · [v0.9.1 发布说明](docs/releases/v0.9.1.md) · [使用说明](docs/desktop-guide.md) · [源码构建](docs/build.md)
 
 ## 技术栈
 
-Rust（原生核心迁移中）· C++20 · Win32 / Raw Input · WebView2 · SQLite · CMake / Cargo
+Rust · Win32 / Raw Input · WebView2 · SQLite · Cargo / CMake
 
 ## AI 开发声明与开源协议
 

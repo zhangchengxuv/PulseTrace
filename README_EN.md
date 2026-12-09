@@ -60,18 +60,18 @@ Program files listed by the installer used in that measurement total **11.07 MiB
 
 ## Download and Install
 
-[GitHub v0.9.1](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v0.9.1) · [Gitee v0.9.1](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v0.9.1)
+[GitHub v1.0.0](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v1.0.0) · [Gitee v1.0.0](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v1.0.0)
 
 Windows 10/11 x64 with Microsoft Edge WebView2 Evergreen Runtime is required.
 
 - **Installer**: run `PulseTrace-Setup-*.exe`; data lives in the installation's `data` folder and is retained by default on uninstall.
 - **Portable**: extract the complete ZIP, retain Web assets, DLLs and helper, then run `PulseTrace.exe`.
 
-**v0.9.1** fixes live IPv4 and IPv6 rates and Windows background startup. Upgrades keep SQLite schema 9. [v0.9.1 release notes](docs/releases/v0.9.1.md) · [v0.9.0 features](docs/releases/v0.9.0.md) · [User guide](docs/desktop-guide.md) · [Build from source](docs/build.md)
+**v1.0.0** completes the full Rust rewrite with pure Rust binaries and a refined grouped UI. Upgrades keep SQLite schema 9. [v1.0.0 release notes](docs/releases/v1.0.0.md) · [v0.9.1 release notes](docs/releases/v0.9.1.md) · [User guide](docs/desktop-guide.md) · [Build from source](docs/build.md)
 
 ## Stack
 
-Rust (native core migration in progress) · C++20 · Win32 / Raw Input · WebView2 · SQLite · CMake / Cargo
+Rust · Win32 / Raw Input · WebView2 · SQLite · Cargo / CMake
 
 ## AI Development and License
 
