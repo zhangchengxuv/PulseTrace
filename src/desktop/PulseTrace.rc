@@ -1,7 +1,7 @@
 #include <windows.h>
 #include "resource.h"
 #include "pulsetrace/version.hpp"
-IDI_PULSETRACE ICON "../../assets/PulseTrace.ico"
+IDI_PULSETRACE ICON "../../assets/InputFlux.ico"
 1 RT_MANIFEST "PulseTrace.manifest"
 1 VERSIONINFO
 FILEVERSION PULSETRACE_VERSION_RESOURCE
@@ -15,11 +15,11 @@ BEGIN
   BEGIN
     BLOCK "040904b0"
     BEGIN
-      VALUE "FileDescription", "PulseTrace local activity statistics"
+      VALUE "FileDescription", "InputFlux local activity statistics"
       VALUE "FileVersion", PULSETRACE_VERSION
-      VALUE "ProductName", "PulseTrace"
+      VALUE "ProductName", "InputFlux"
       VALUE "ProductVersion", PULSETRACE_VERSION
-      VALUE "OriginalFilename", "PulseTrace.exe"
+      VALUE "OriginalFilename", "InputFlux.exe"
     END
   END
   BLOCK "VarFileInfo"

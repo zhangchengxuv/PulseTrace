@@ -148,11 +148,12 @@ fn installer_version_from_name(name: &str) -> Option<(&str, bool)> {
     } else {
         return None;
     };
-    const PREFIX: &str = "pulsetrace-setup-v";
-    if !lower.starts_with(PREFIX) || name.len() <= PREFIX.len() + suffix_len {
+    const PREFIXES: [&str; 2] = ["inputflux-setup-v", "pulsetrace-setup-v"];
+    let prefix = PREFIXES.iter().find(|p| lower.starts_with(*p))?;
+    if name.len() <= prefix.len() + suffix_len {
         return None;
     }
-    Some((&name[PREFIX.len()..name.len() - suffix_len], is_part))
+    Some((&name[prefix.len()..name.len() - suffix_len], is_part))
 }
 
 fn prune_old_installers(root: &Path, current_version: &str, keep_name: Option<&str>) {
@@ -569,7 +570,7 @@ impl Service {
             return Err(error);
         }
         let shared = self.shared.clone();
-        match thread::Builder::new().name("pulsetrace-update".into()).spawn(move||{
+        match thread::Builder::new().name("inputflux-update".into()).spawn(move||{
             let result=match work{Work::Check(channel,source)=>shared.check(&channel,&source),Work::Download(selected)=>shared.download(selected)};
             if let Err(error)=result{shared.patch(json!({"phase":if shared.ready().is_err(){"cancelled"}else{"error"},"error":error}));}shared.patch(json!({"busy":false}));
         }){

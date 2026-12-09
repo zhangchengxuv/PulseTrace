@@ -29,9 +29,9 @@ fn main() {
     let is_gnullvm = env::var("TARGET").is_ok_and(|t| t.ends_with("windows-gnullvm"));
     if env::var_os("CARGO_FEATURE_NATIVE_WINDOWS").is_some() && is_gnullvm {
         // Standalone installed binaries must not inherit Cargo's test-time DLL PATH.
-        println!("cargo:rustc-link-arg-bin=PulseTraceCollector=-static");
-        println!("cargo:rustc-link-arg-bin=PulseTraceMaintenance=-static");
-        println!("cargo:rustc-link-arg-bin=PulseTrace=-static");
+        println!("cargo:rustc-link-arg-bin=InputFluxCollector=-static");
+        println!("cargo:rustc-link-arg-bin=InputFluxMaintenance=-static");
+        println!("cargo:rustc-link-arg-bin=InputFlux=-static");
     }
 
     #[cfg(feature = "sqlite")]
@@ -44,7 +44,7 @@ fn main() {
 #[cfg(feature = "sqlite")]
 fn desktop_resource(root: &std::path::Path, version: &str, version_res: &str, is_gnullvm: bool) {
     let rc_file = root.join("src/desktop/PulseTrace.rc");
-    let ico_file = root.join("assets/PulseTrace.ico");
+    let ico_file = root.join("assets/InputFlux.ico");
     let manifest_file = root.join("src/desktop/PulseTrace.manifest");
     println!("cargo:rerun-if-changed={}", rc_file.display());
     println!("cargo:rerun-if-changed={}", ico_file.display());
@@ -95,7 +95,7 @@ fn desktop_resource(root: &std::path::Path, version: &str, version_res: &str, is
     if let Ok(st) = status
         && st.success()
     {
-        println!("cargo:rustc-link-arg-bin=PulseTrace={}", res_obj.display());
+        println!("cargo:rustc-link-arg-bin=InputFlux={}", res_obj.display());
     }
 }
 

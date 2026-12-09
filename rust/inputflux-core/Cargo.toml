@@ -1,5 +1,5 @@
 [package]
-name = "pulsetrace-core"
+name = "inputflux-core"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.93"
@@ -9,17 +9,17 @@ publish = false
 crate-type = ["rlib", "staticlib"]
 
 [[bin]]
-name = "PulseTrace"
-path = "src/bin/pulsetrace.rs"
+name = "InputFlux"
+path = "src/bin/inputflux.rs"
 required-features = ["sqlite"]
 
 [[bin]]
-name = "PulseTraceMaintenance"
+name = "InputFluxMaintenance"
 path = "src/bin/maintenance.rs"
 required-features = ["sqlite"]
 
 [[bin]]
-name = "PulseTraceCollector"
+name = "InputFluxCollector"
 path = "src/bin/collector.rs"
 required-features = ["native-windows"]
 

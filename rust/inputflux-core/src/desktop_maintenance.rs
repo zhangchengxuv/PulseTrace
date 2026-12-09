@@ -66,12 +66,18 @@ fn canonical_display(path: &Path) -> PathBuf {
 
 fn maintenance_message() -> u32 {
     // SAFETY: constant NUL-terminated window message name.
+    unsafe { RegisterWindowMessageW(w!("InputFlux.GracefulUpgradeExit.v1")) }
+}
+
+fn legacy_maintenance_message() -> u32 {
+    // SAFETY: constant NUL-terminated legacy PulseTrace upgrade message name.
     unsafe { RegisterWindowMessageW(w!("PulseTrace.GracefulUpgradeExit.v1")) }
 }
 
 struct CloseRequest {
     target: String,
     message: u32,
+    legacy_message: u32,
     handles: Vec<HANDLE>,
 }
 
@@ -81,7 +87,8 @@ unsafe extern "system" fn close_window_cb(window: HWND, lparam: LPARAM) -> BOOL 
     let mut cls = [0u16; 128];
     // SAFETY: valid window and fixed stack buffer.
     let len = unsafe { GetClassNameW(window, &mut cls) } as usize;
-    if OsString::from_wide(&cls[..len]) != "PulseTrace.Desktop" {
+    let cls_name = OsString::from_wide(&cls[..len]);
+    if cls_name != "InputFlux.Desktop" && cls_name != "PulseTrace.Desktop" {
         return BOOL(1);
     }
     let mut pid = 0u32;
@@ -113,8 +120,10 @@ unsafe extern "system" fn close_window_cb(window: HWND, lparam: LPARAM) -> BOOL 
         && canonical_lower(&PathBuf::from(OsString::from_wide(&buf[..size as usize])))
             == req.target;
     if matched {
-        // SAFETY: sends graceful exit message to matched PulseTrace window.
+        // SAFETY: sends graceful exit message to matched InputFlux / legacy PulseTrace window.
         let _ = unsafe { PostMessageW(Some(window), req.message, WPARAM(0), LPARAM(0)) };
+        // SAFETY: sends legacy PulseTrace graceful exit message to matched window.
+        let _ = unsafe { PostMessageW(Some(window), req.legacy_message, WPARAM(0), LPARAM(0)) };
         req.handles.push(proc_handle);
     } else {
         // SAFETY: unmatched process handle closed immediately.
@@ -129,6 +138,7 @@ fn close_application(exe: &Path) -> Result<(), String> {
     let mut request = CloseRequest {
         target: canonical_lower(exe),
         message: maintenance_message(),
+        legacy_message: legacy_maintenance_message(),
         handles: Vec::new(),
     };
     // SAFETY: request lives on stack across synchronous EnumWindows.
@@ -155,7 +165,7 @@ fn close_application(exe: &Path) -> Result<(), String> {
         }
     }
     if !done {
-        return Err("PulseTrace is still running. Exit from its tray menu, resolve save errors, and retry. No process was forcibly terminated.".into());
+        return Err("InputFlux is still running. Exit from its tray menu, resolve save errors, and retry. No process was forcibly terminated.".into());
     }
     Ok(())
 }
@@ -338,9 +348,10 @@ fn quiesce_data(data: &Path) -> Result<(), String> {
                 };
                 let exe = PathBuf::from(OsString::from_wide(&exe_buf[..size as usize]));
                 if !known
-                    || !exe
-                        .file_name()
-                        .is_some_and(|n| n.eq_ignore_ascii_case("PulseTrace.exe"))
+                    || !exe.file_name().is_some_and(|n| {
+                        n.eq_ignore_ascii_case("InputFlux.exe")
+                            || n.eq_ignore_ascii_case("PulseTrace.exe")
+                    })
                 {
                     return Err(
                         "Database is in use by another process. Close it before migration.".into(),
@@ -361,9 +372,10 @@ fn quiesce_data(data: &Path) -> Result<(), String> {
 }
 
 fn update_existing_autostart(app: &Path, sid: &str, remove: bool) -> Result<(), String> {
-    let exe = canonical_display(&app.join("PulseTrace.exe"));
-    if !exe.exists() {
-        return Err("Not a PulseTrace installation".into());
+    let exe = canonical_display(&app.join("InputFlux.exe"));
+    let legacy_exe = canonical_display(&app.join("PulseTrace.exe"));
+    if !exe.exists() && !legacy_exe.exists() {
+        return Err("Not an InputFlux installation".into());
     }
     let subkey = wide(OsStr::new(&format!(
         "{sid}\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
@@ -385,65 +397,95 @@ fn update_existing_autostart(app: &Path, sid: &str, remove: bool) -> Result<(), 
     if rc != ERROR_SUCCESS {
         return Err("Cannot access original user's existing startup preference".into());
     }
-    let mut text = vec![0u16; 32768];
-    let mut bytes = (text.len() * 2) as u32;
-    let mut kind = REG_VALUE_TYPE(0);
-    // SAFETY: queries PulseTrace Run value into fixed buffer.
-    let qrc = unsafe {
-        RegQueryValueExW(
-            key,
-            w!("PulseTrace"),
-            None,
-            Some(&mut kind),
-            Some(text.as_mut_ptr().cast()),
-            Some(&mut bytes),
-        )
-    };
-    if qrc != ERROR_SUCCESS || kind != REG_SZ {
-        // SAFETY: key opened above.
-        unsafe {
-            let _ = RegCloseKey(key);
+    let mut found_owned = false;
+    let mut had_legacy = false;
+    let mut had_current = false;
+    let exe_lower = canonical_lower(&exe);
+    let legacy_lower = canonical_lower(&legacy_exe);
+    for (val_name, is_legacy) in [(w!("InputFlux"), false), (w!("PulseTrace"), true)] {
+        let mut text = vec![0u16; 32768];
+        let mut bytes = (text.len() * 2) as u32;
+        let mut kind = REG_VALUE_TYPE(0);
+        // SAFETY: queries Run value into fixed buffer.
+        let qrc = unsafe {
+            RegQueryValueExW(
+                key,
+                val_name,
+                None,
+                Some(&mut kind),
+                Some(text.as_mut_ptr().cast()),
+                Some(&mut bytes),
+            )
+        };
+        if qrc != ERROR_SUCCESS || kind != REG_SZ {
+            continue;
         }
-        return Ok(());
-    }
-    let len = text.iter().position(|&c| c == 0).unwrap_or(text.len());
-    let mut argc = 0i32;
-    let cmd_wide = wide(&OsString::from_wide(&text[..len]));
-    // SAFETY: parses command line; freed below.
-    let argv = unsafe { CommandLineToArgvW(PCWSTR(cmd_wide.as_ptr()), &mut argc) };
-    let owned = if !argv.is_null() && argc > 0 {
-        // SAFETY: argv[0] is valid NUL-terminated UTF-16.
-        let arg0 = unsafe { (*argv).to_string() }.ok();
-        arg0.is_some_and(|a| canonical_lower(Path::new(&a)) == canonical_lower(&exe))
-    } else {
-        false
-    };
-    if !argv.is_null() {
-        // SAFETY: allocated by CommandLineToArgvW.
-        unsafe {
-            let _ = LocalFree(Some(HLOCAL(argv.cast())));
+        let len = text.iter().position(|&c| c == 0).unwrap_or(text.len());
+        let mut argc = 0i32;
+        let cmd_wide = wide(&OsString::from_wide(&text[..len]));
+        // SAFETY: parses command line; freed below.
+        let argv = unsafe { CommandLineToArgvW(PCWSTR(cmd_wide.as_ptr()), &mut argc) };
+        let owned = if !argv.is_null() && argc > 0 {
+            // SAFETY: argv[0] is valid NUL-terminated UTF-16.
+            let arg0 = unsafe { (*argv).to_string() }.ok();
+            arg0.is_some_and(|a| {
+                let p = Path::new(&a);
+                let c = canonical_lower(p);
+                c == exe_lower
+                    || c == legacy_lower
+                    || (is_legacy
+                        && p.file_name()
+                            .is_some_and(|n| n.eq_ignore_ascii_case("PulseTrace.exe")))
+            })
+        } else {
+            false
+        };
+        if !argv.is_null() {
+            // SAFETY: allocated by CommandLineToArgvW.
+            unsafe {
+                let _ = LocalFree(Some(HLOCAL(argv.cast())));
+            }
+        }
+        if owned {
+            found_owned = true;
+            if is_legacy {
+                had_legacy = true;
+            } else {
+                had_current = true;
+            }
         }
     }
     let mut write_rc = ERROR_SUCCESS;
-    if owned {
+    if found_owned {
         if remove {
-            // SAFETY: key open with KEY_SET_VALUE.
-            write_rc = unsafe { RegDeleteValueW(key, w!("PulseTrace")) };
+            if had_current {
+                // SAFETY: key open with KEY_SET_VALUE.
+                write_rc = unsafe { RegDeleteValueW(key, w!("InputFlux")) };
+            }
+            if had_legacy {
+                // SAFETY: removes legacy PulseTrace Run entry on uninstall.
+                let _ = unsafe { RegDeleteValueW(key, w!("PulseTrace")) };
+            }
         } else {
-            let command = format!("\"{}\" --background", exe.to_string_lossy());
+            let target = if exe.exists() { &exe } else { &legacy_exe };
+            let command = format!("\"{}\" --background", target.to_string_lossy());
             let w_cmd = wide(OsStr::new(&command));
             // SAFETY: slice matches UTF-16 buffer byte length.
             let raw =
                 unsafe { std::slice::from_raw_parts(w_cmd.as_ptr().cast::<u8>(), w_cmd.len() * 2) };
             // SAFETY: key open with KEY_SET_VALUE.
-            write_rc = unsafe { RegSetValueExW(key, w!("PulseTrace"), None, REG_SZ, Some(raw)) };
+            write_rc = unsafe { RegSetValueExW(key, w!("InputFlux"), None, REG_SZ, Some(raw)) };
+            if write_rc == ERROR_SUCCESS && had_legacy {
+                // SAFETY: removes migrated legacy PulseTrace Run entry.
+                let _ = unsafe { RegDeleteValueW(key, w!("PulseTrace")) };
+            }
         }
     }
     // SAFETY: key opened above.
     unsafe {
         let _ = RegCloseKey(key);
     }
-    if owned && write_rc != ERROR_SUCCESS {
+    if found_owned && write_rc != ERROR_SUCCESS {
         return Err("Cannot preserve the existing startup preference".into());
     }
     Ok(())
@@ -509,11 +551,16 @@ pub(crate) fn run(args: &[String], version: &str) -> Result<i32, String> {
         update_existing_autostart(Path::new(&args[2]), &args[3], remove)?;
         // SAFETY: STA COM initialization paired with CoUninitialize below.
         if unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok() {
-            let exe = canonical_display(&Path::new(&args[2]).join("PulseTrace.exe"));
-            let res = if remove {
-                remove_startup_task_for_installation(&args[3], &exe)
+            let exe = canonical_display(&Path::new(&args[2]).join("InputFlux.exe"));
+            let target = if exe.exists() {
+                exe
             } else {
-                lower_startup_task_for_installation(&args[3], &exe)
+                canonical_display(&Path::new(&args[2]).join("PulseTrace.exe"))
+            };
+            let res = if remove {
+                remove_startup_task_for_installation(&args[3], &target)
+            } else {
+                lower_startup_task_for_installation(&args[3], &target)
             };
             // SAFETY: paired with CoInitializeEx above.
             unsafe { CoUninitialize() };

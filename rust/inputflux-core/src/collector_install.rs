@@ -1,7 +1,7 @@
 //! SCM management is reachable only through the separately launched installation
 //! CLI. The service pipe exposes none of these operations.
 use crate::{
-    collector::service_name,
+    collector::{legacy_service_name, service_name},
     collector_protocol::identifier,
     collector_security::{Answer, secure_program, valid_sid},
 };
@@ -45,9 +45,9 @@ fn protected_executable(id: &str) -> Answer<PathBuf> {
     }
     let root = PathBuf::from(text.map_err(|_| "COLLECTOR_INSTALL_PATH")?);
     let expected = root
-        .join("PulseTrace Collector")
+        .join("InputFlux Collector")
         .join(id.to_ascii_lowercase())
-        .join("PulseTraceCollector.exe");
+        .join("InputFluxCollector.exe");
     let actual = std::env::current_exe().map_err(|_| "COLLECTOR_INSTALL_PATH")?;
     if !actual
         .to_string_lossy()
@@ -191,7 +191,7 @@ pub(crate) fn manage(operation: &str, id: &str, owner: &str) -> Answer<()> {
             if operation != "--install" {
                 return Ok(());
             }
-            let display = wide("PulseTrace network collector");
+            let display = wide("InputFlux network collector");
             let image = wide(&image);
             // SAFETY: quoted protected executable, fixed SCM service type/account.
             Service(
@@ -220,6 +220,7 @@ pub(crate) fn manage(operation: &str, id: &str, owner: &str) -> Answer<()> {
     verify(&service, &image)?;
     match operation {
         "--install" => {
+            remove_legacy_service(&manager, id);
             if status(&service)?.dwCurrentState == SERVICE_RUNNING {
                 return Ok(());
             }
@@ -237,12 +238,26 @@ pub(crate) fn manage(operation: &str, id: &str, owner: &str) -> Answer<()> {
         }
         "--stop" => stop(&service),
         "--remove" => {
+            remove_legacy_service(&manager, id);
             stop(&service)?;
             // SAFETY: delete only our verified stopped service registration.
             unsafe { DeleteService(service.0) }.map_err(|_| "COLLECTOR_SERVICE_REMOVE".into())
         }
         _ => unreachable!(),
     }
+}
+
+fn remove_legacy_service(manager: &Service, id: &str) {
+    let legacy = wide(&legacy_service_name(id));
+    let rights = SERVICE_QUERY_STATUS | SERVICE_STOP | 0x00010000;
+    // SAFETY: best-effort cleanup of legacy PulseTraceCollector-<id> service during migration.
+    let Ok(handle) = (unsafe { OpenServiceW(manager.0, PCWSTR(legacy.as_ptr()), rights) }) else {
+        return;
+    };
+    let service = Service(handle);
+    let _ = stop(&service);
+    // SAFETY: deletes stopped legacy PulseTrace collector service registration.
+    let _ = unsafe { DeleteService(service.0) };
 }
 #[cfg(test)]
 mod tests {
@@ -268,7 +283,7 @@ mod tests {
             .is_err()
         );
         let image = command(
-            Path::new(r"C:\Program Files\PulseTrace Collector\id\PulseTraceCollector.exe"),
+            Path::new(r"C:\Program Files\InputFlux Collector\id\InputFluxCollector.exe"),
             "ABCDEF0123456789ABCDEF0123456789",
             "S-1-5-21-1",
         );

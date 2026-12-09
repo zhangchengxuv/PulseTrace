@@ -1,6 +1,6 @@
-# PulseTrace
+# InputFlux
 
-面向 Windows 的本地键鼠、应用使用与网络活动统计工具。
+面向 Windows 的本地键鼠、应用使用与网络活动统计工具（原 PulseTrace）。
 
 **简体中文** · [English](README_EN.md)
 
@@ -64,8 +64,8 @@
 
 Windows 10/11 x64，需要 Microsoft Edge WebView2 Evergreen Runtime。
 
-- **安装版**：运行 `PulseTrace-Setup-*.exe`；数据在安装目录的 `data`，卸载默认保留。
-- **便携版**：完整解压 ZIP，保留 Web 资源、DLL 和 helper，运行 `PulseTrace.exe`。
+- **安装版**：运行 `InputFlux-Setup-*.exe`；数据在安装目录的 `data`，卸载默认保留（升级自动兼容并迁移旧版 PulseTrace 数据、服务与自启项）。
+- **便携版**：完整解压 ZIP，保留 Web 资源、DLL 和 helper，运行 `InputFlux.exe`。
 
 **v1.0.3** 修复校园网后台定时同步导致的进程静默退出，改进 Windows 10 毛玻璃回退并在设置页显示背景合成状态，沿用 SQLite schema 9。 [v1.0.3 发布说明](docs/releases/v1.0.3.md) · [v1.0.2 发布说明](docs/releases/v1.0.2.md) · [使用说明](docs/desktop-guide.md) · [源码构建](docs/build.md)
 
@@ -75,7 +75,7 @@ Rust · Win32 / Raw Input · WebView2 · SQLite · Cargo / CMake
 
 ## AI 开发声明与开源协议
 
-PulseTrace 是一个使用 OpenAI Codex 辅助开发的开源项目。主要代码、界面和文档由 OpenAI 模型辅助生成，并经过实际构建与测试。本项目并非 OpenAI 官方产品。
+InputFlux（原 PulseTrace）是一个使用 OpenAI Codex 辅助开发的开源项目。主要代码、界面和文档由 OpenAI 模型辅助生成，并经过实际构建与测试。本项目并非 OpenAI 官方产品。
 
 - **AI 工具**：OpenAI Codex。
 - **可核实模型**：GPT-6；未确认的历史模型不列出。

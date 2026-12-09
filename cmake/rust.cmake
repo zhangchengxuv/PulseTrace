@@ -13,12 +13,12 @@ if(PULSETRACE_CARGO STREQUAL "${CMAKE_SOURCE_DIR}/build/tools/rust/cargo/bin/car
 endif()
 if(MSVC)
   set(PULSETRACE_RUST_TARGET x86_64-pc-windows-msvc)
-  set(_rust_name pulsetrace_core.lib)
+  set(_rust_name inputflux_core.lib)
 elseif(MINGW)
   set(PULSETRACE_RUST_TARGET x86_64-pc-windows-gnullvm)
   list(APPEND PULSETRACE_RUST_ENV
     "CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER=${CMAKE_C_COMPILER}")
-  set(_rust_name libpulsetrace_core.a)
+  set(_rust_name libinputflux_core.a)
 else()
   # Retain the existing non-Windows, desktop-disabled algorithm/test build.
   get_filename_component(_cargo_bin "${PULSETRACE_CARGO}" DIRECTORY)
@@ -30,7 +30,7 @@ else()
     message(FATAL_ERROR "Cannot determine the installed Rust host target")
   endif()
   set(PULSETRACE_RUST_TARGET "${CMAKE_MATCH_1}")
-  set(_rust_name libpulsetrace_core.a)
+  set(_rust_name libinputflux_core.a)
 endif()
 set(_rust_profile "$<IF:$<CONFIG:Debug>,debug,release>")
 set(_rust_features)
@@ -47,27 +47,27 @@ set(_rust_library "${_rust_dir}/${PULSETRACE_RUST_TARGET}/${_rust_profile}/${_ru
 set(_rust_outputs "${_rust_library}")
 set(_rust_collector_commands)
 if(WIN32 AND PULSETRACE_BUILD_DESKTOP)
-  set(_rust_collector "${_rust_dir}/${PULSETRACE_RUST_TARGET}/${_rust_profile}/PulseTraceCollector.exe")
-  set(_rust_maintenance "${_rust_dir}/${PULSETRACE_RUST_TARGET}/${_rust_profile}/PulseTraceMaintenance.exe")
-  set(_rust_desktop "${_rust_dir}/${PULSETRACE_RUST_TARGET}/${_rust_profile}/PulseTrace.exe")
+  set(_rust_collector "${_rust_dir}/${PULSETRACE_RUST_TARGET}/${_rust_profile}/InputFluxCollector.exe")
+  set(_rust_maintenance "${_rust_dir}/${PULSETRACE_RUST_TARGET}/${_rust_profile}/InputFluxMaintenance.exe")
+  set(_rust_desktop "${_rust_dir}/${PULSETRACE_RUST_TARGET}/${_rust_profile}/InputFlux.exe")
   list(APPEND _rust_outputs
-    "${_rust_collector}" "${CMAKE_BINARY_DIR}/PulseTraceCollector.exe"
-    "${_rust_maintenance}" "${CMAKE_BINARY_DIR}/PulseTraceMaintenance.exe"
-    "${_rust_desktop}" "${CMAKE_BINARY_DIR}/PulseTrace.exe")
+    "${_rust_collector}" "${CMAKE_BINARY_DIR}/InputFluxCollector.exe"
+    "${_rust_maintenance}" "${CMAKE_BINARY_DIR}/InputFluxMaintenance.exe"
+    "${_rust_desktop}" "${CMAKE_BINARY_DIR}/InputFlux.exe")
   list(APPEND _rust_collector_commands
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_rust_collector}" "${CMAKE_BINARY_DIR}/PulseTraceCollector.exe"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_rust_maintenance}" "${CMAKE_BINARY_DIR}/PulseTraceMaintenance.exe"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_rust_desktop}" "${CMAKE_BINARY_DIR}/PulseTrace.exe")
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_rust_collector}" "${CMAKE_BINARY_DIR}/InputFluxCollector.exe"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_rust_maintenance}" "${CMAKE_BINARY_DIR}/InputFluxMaintenance.exe"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_rust_desktop}" "${CMAKE_BINARY_DIR}/InputFlux.exe")
 endif()
 file(GLOB_RECURSE _rust_sources CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/rust/*.rs" "${CMAKE_SOURCE_DIR}/rust/*.sql")
 add_custom_command(OUTPUT ${_rust_outputs}
   COMMAND ${CMAKE_COMMAND} -E env ${PULSETRACE_RUST_ENV}
     "${PULSETRACE_CARGO}" build --locked --offline --manifest-path "${CMAKE_SOURCE_DIR}/Cargo.toml"
-    --package pulsetrace-core ${_rust_features} --target "${PULSETRACE_RUST_TARGET}"
+    --package inputflux-core ${_rust_features} --target "${PULSETRACE_RUST_TARGET}"
     --target-dir "${_rust_dir}" --profile "${_rust_profile_arg}"
   ${_rust_collector_commands}
   DEPENDS ${_rust_sources} ${_rust_native_sources} "${CMAKE_SOURCE_DIR}/Cargo.toml"
-    "${CMAKE_SOURCE_DIR}/Cargo.lock" "${CMAKE_SOURCE_DIR}/rust/pulsetrace-core/Cargo.toml"
+    "${CMAKE_SOURCE_DIR}/Cargo.lock" "${CMAKE_SOURCE_DIR}/rust/inputflux-core/Cargo.toml"
     "${CMAKE_SOURCE_DIR}/rust-toolchain.toml" "${CMAKE_SOURCE_DIR}/.cargo/config.toml"
     "${CMAKE_SOURCE_DIR}/cmake/version.cmake"
   WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
@@ -91,13 +91,13 @@ if(BUILD_TESTING)
     add_test(NAME rust_collector_standalone_runtime
       COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
         "${CMAKE_SOURCE_DIR}/tools/test-collector-binary.ps1"
-        -Executable "${CMAKE_BINARY_DIR}/PulseTraceCollector.exe")
+        -Executable "${CMAKE_BINARY_DIR}/InputFluxCollector.exe")
     set_tests_properties(rust_collector_standalone_runtime PROPERTIES TIMEOUT 15)
   endif()
   add_test(NAME rust_core_unit_tests
     COMMAND ${CMAKE_COMMAND} -E env ${PULSETRACE_RUST_ENV}
       "${PULSETRACE_CARGO}" test --locked --offline --manifest-path "${CMAKE_SOURCE_DIR}/Cargo.toml"
-      --package pulsetrace-core ${_rust_features} --target "${PULSETRACE_RUST_TARGET}"
+      --package inputflux-core ${_rust_features} --target "${PULSETRACE_RUST_TARGET}"
       --target-dir "${_rust_dir}" --profile "${_rust_profile_arg}")
   set_tests_properties(rust_core_unit_tests PROPERTIES
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 90)

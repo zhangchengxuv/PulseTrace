@@ -4,15 +4,15 @@ $root=Split-Path -Parent $PSScriptRoot
 $build=Join-Path $root $BuildDirectory
 $version=Get-Content -LiteralPath (Join-Path $build 'version.json') -Raw | ConvertFrom-Json
 if($version.configuration -ne 'Release' -or $version.architecture -ne 'x64'){throw 'Only x64 Release builds are publishable'}
-$release=Join-Path $root "build\release\PulseTrace-v$($version.version)-x64"
+$release=Join-Path $root "build\release\InputFlux-v$($version.version)-x64"
 $stage=Join-Path $root ('build\package-staging-'+[Guid]::NewGuid().ToString('N'))
 $zip=$release+'.zip'
-if((Get-Process PulseTrace -ErrorAction SilentlyContinue) | Where-Object {$_.Path -eq (Join-Path $release 'PulseTrace.exe')}){throw 'Exit this release copy before packaging'}
+if((Get-Process InputFlux -ErrorAction SilentlyContinue) | Where-Object {$_.Path -eq (Join-Path $release 'InputFlux.exe')}){throw 'Exit this release copy before packaging'}
 if(Test-Path -LiteralPath (Join-Path $release 'data')){throw 'Release directory contains user data; choose a new version or move the release output manually'}
 New-Item -ItemType Directory -Force -Path $stage,(Join-Path $stage 'web'),(Join-Path $stage 'licenses'),(Join-Path $stage 'docs') | Out-Null
 try {
- foreach($name in @('PulseTrace.exe','PulseTraceMaintenance.exe','PulseTraceCollector.exe','WebView2Loader.dll')){Copy-Item -LiteralPath (Join-Path $build $name) -Destination $stage}
- $exeVersion=(Get-Item -LiteralPath (Join-Path $stage 'PulseTrace.exe')).VersionInfo.ProductVersion
+ foreach($name in @('InputFlux.exe','InputFluxMaintenance.exe','InputFluxCollector.exe','WebView2Loader.dll')){Copy-Item -LiteralPath (Join-Path $build $name) -Destination $stage}
+ $exeVersion=(Get-Item -LiteralPath (Join-Path $stage 'InputFlux.exe')).VersionInfo.ProductVersion
  if($exeVersion -ne $version.version){throw "EXE metadata mismatch: $exeVersion / $($version.version)"}
  Copy-Item -LiteralPath (Join-Path $root 'web\desktop') -Destination (Join-Path $stage 'web') -Recurse
  Copy-Item -LiteralPath (Join-Path $root 'docs\desktop-guide.md') -Destination (Join-Path $stage 'README.md')

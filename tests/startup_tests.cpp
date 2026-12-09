@@ -23,13 +23,13 @@ struct Fixture {
         HKEY value{};
         check(RegCreateKeyExW(key,approved,0,nullptr,REG_OPTION_VOLATILE,KEY_SET_VALUE,nullptr,&value,nullptr)==ERROR_SUCCESS,"approval fixture");
         const BYTE bytes[12]{code};
-        const auto result=RegSetValueExW(value,L"PulseTrace",0,REG_BINARY,bytes,sizeof(bytes));
+        const auto result=RegSetValueExW(value,L"InputFlux",0,REG_BINARY,bytes,sizeof(bytes));
         RegCloseKey(value);
         check(result==ERROR_SUCCESS,"write approval fixture");
     }
     std::wstring command()const{
         wchar_t text[4096]{};DWORD size=sizeof(text);
-        check(RegGetValueW(key,run,L"PulseTrace",RRF_RT_REG_SZ,nullptr,text,&size)==ERROR_SUCCESS,"read command");
+        check(RegGetValueW(key,run,L"InputFlux",RRF_RT_REG_SZ,nullptr,text,&size)==ERROR_SUCCESS,"read command");
         return text;
     }
 };
@@ -63,7 +63,7 @@ void validate_task(const std::filesystem::path &exe,const std::filesystem::path 
     const auto folder_hr=service->GetFolder(root.get(),&folder_ptr);
     std::unique_ptr<ITaskFolder,Release> folder(folder_ptr);
     check(SUCCEEDED(folder_hr)&&folder,"Task Scheduler folder available");
-    const std::unique_ptr<wchar_t,decltype(&SysFreeString)> name(SysAllocString(L"PulseTrace-ValidationOnly"),SysFreeString);
+    const std::unique_ptr<wchar_t,decltype(&SysFreeString)> name(SysAllocString(L"InputFlux-ValidationOnly"),SysFreeString);
     const std::unique_ptr<wchar_t,decltype(&SysFreeString)> user(SysAllocString(current_user_sid().c_str()),SysFreeString);
     VARIANT account{};account.vt=VT_BSTR;account.bstrVal=user.get();
     IRegisteredTask *unused{};
@@ -77,7 +77,7 @@ int main(){
     try{
         Fixture fixture;
         const auto directory=std::filesystem::absolute("data/tests/startup-"+std::to_string(GetTickCount64()));
-        const auto old=directory/L"Old place"/L"PulseTrace.exe",next=directory/L"New & location"/L"PulseTrace.exe";
+        const auto old=directory/L"Old place"/L"InputFlux.exe",next=directory/L"New & location"/L"InputFlux.exe";
         const auto custom=directory/L"Other data";
         check(!read_startup_run(fixture.key).registered,"absent Run entry");
         set_startup_run(true,old,old.parent_path()/L"data",fixture.key);

@@ -41,7 +41,12 @@ use windows::{
 const RUN_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 const APPROVED_KEY: PCWSTR =
     w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run");
-const VALUE_NAME: PCWSTR = w!("PulseTrace");
+const VALUE_NAME: PCWSTR = w!("InputFlux");
+const LEGACY_VALUE_NAME: PCWSTR = w!("PulseTrace");
+
+fn is_app_exe(name: &OsStr) -> bool {
+    name.eq_ignore_ascii_case("InputFlux.exe") || name.eq_ignore_ascii_case("PulseTrace.exe")
+}
 const SCHED_E_SERVICE_NOT_RUNNING: i32 = 0x8004_1315u32 as i32;
 
 fn hkey_or_default(raw: usize) -> HKEY {
@@ -120,22 +125,24 @@ pub(crate) fn startup_task_xml(sid: &str, exe: &Path, data: &Path) -> String {
     format!(
         "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\
 <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{user}</UserId></LogonTrigger></Triggers>\
-<Principals><Principal id=\"PulseTraceUser\"><UserId>{user}</UserId>\
+<Principals><Principal id=\"InputFluxUser\"><UserId>{user}</UserId>\
 <LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>\
 <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\
 <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\
 <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT0S</ExecutionTimeLimit></Settings>\
-<Actions Context=\"PulseTraceUser\"><Exec><Command>{path}</Command><Arguments>{args}</Arguments></Exec></Actions></Task>"
+<Actions Context=\"InputFluxUser\"><Exec><Command>{path}</Command><Arguments>{args}</Arguments></Exec></Actions></Task>"
     )
 }
 
 fn delete_value(root: HKEY, key: PCWSTR) -> Result<(), String> {
     // SAFETY: caller supplies a valid HKEY (or HKCU) and constant NUL-terminated names.
     let rc = unsafe { RegDeleteKeyValueW(root, key, VALUE_NAME) };
+    // SAFETY: also remove legacy PulseTrace startup entry during migration.
+    let _ = unsafe { RegDeleteKeyValueW(root, key, LEGACY_VALUE_NAME) };
     if rc == ERROR_SUCCESS || rc == ERROR_FILE_NOT_FOUND || rc == ERROR_PATH_NOT_FOUND {
         Ok(())
     } else {
-        Err(format!("PulseTrace startup registry: Win32 {}", rc.0))
+        Err(format!("InputFlux startup registry: Win32 {}", rc.0))
     }
 }
 
@@ -156,24 +163,28 @@ fn write_run(root: HKEY, text: &str) -> Result<(), String> {
         )
     };
     if rc != ERROR_SUCCESS {
-        return Err(format!("PulseTrace startup registry: Win32 {}", rc.0));
+        return Err(format!("InputFlux startup registry: Win32 {}", rc.0));
     }
     let w = wide(OsStr::new(text));
     // SAFETY: `w` is NUL-terminated UTF-16; slice bytes match its exact size.
     let bytes = unsafe { std::slice::from_raw_parts(w.as_ptr().cast::<u8>(), w.len() * 2) };
     // SAFETY: `key` is open with KEY_SET_VALUE; closed unconditionally below.
     let write_rc = unsafe { RegSetValueExW(key, VALUE_NAME, None, REG_SZ, Some(bytes)) };
+    if write_rc == ERROR_SUCCESS {
+        // SAFETY: remove legacy PulseTrace Run entry once InputFlux entry is written.
+        let _ = unsafe { RegDeleteKeyValueW(root, RUN_KEY, LEGACY_VALUE_NAME) };
+    }
     // SAFETY: `key` opened above.
     unsafe {
         let _ = RegCloseKey(key);
     }
     if write_rc != ERROR_SUCCESS {
-        return Err(format!("PulseTrace startup registry: Win32 {}", write_rc.0));
+        return Err(format!("InputFlux startup registry: Win32 {}", write_rc.0));
     }
     Ok(())
 }
 
-fn read_run_raw(root: HKEY) -> Option<String> {
+fn read_run_raw_named(root: HKEY, value_name: PCWSTR) -> Option<String> {
     let flags = RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND;
     let mut size = 0u32;
     // SAFETY: queries string byte length without writing output.
@@ -181,7 +192,7 @@ fn read_run_raw(root: HKEY) -> Option<String> {
         RegGetValueW(
             root,
             RUN_KEY,
-            VALUE_NAME,
+            value_name,
             flags,
             None,
             None,
@@ -199,7 +210,7 @@ fn read_run_raw(root: HKEY) -> Option<String> {
         RegGetValueW(
             root,
             RUN_KEY,
-            VALUE_NAME,
+            value_name,
             flags,
             None,
             Some(buf.as_mut_ptr().cast()),
@@ -215,6 +226,10 @@ fn read_run_raw(root: HKEY) -> Option<String> {
             .to_string_lossy()
             .into_owned(),
     )
+}
+
+fn read_run_raw(root: HKEY) -> Option<String> {
+    read_run_raw_named(root, VALUE_NAME).or_else(|| read_run_raw_named(root, LEGACY_VALUE_NAME))
 }
 
 pub(crate) fn read_startup_run(root_raw: usize) -> Value {
@@ -319,12 +334,7 @@ pub(crate) fn calibrate_startup_run(exe: &Path, root_raw: usize) -> Result<bool,
         return Ok(false);
     }
     let old = PathBuf::from(&args[0]);
-    if !old.is_absolute()
-        || !old
-            .file_name()
-            .is_some_and(|n| n.eq_ignore_ascii_case("PulseTrace.exe"))
-        || same_path(exe, &old)
-    {
+    if !old.is_absolute() || !old.file_name().is_some_and(is_app_exe) || same_path(exe, &old) {
         return Ok(false);
     }
     if std::fs::metadata(&old).is_ok() {
@@ -357,13 +367,13 @@ struct TaskAccess {
 fn hresult_err(hr: windows::core::HRESULT) -> (i32, String) {
     (
         hr.0,
-        format!("PulseTrace Task Scheduler: 0x{:08X}", hr.0 as u32),
+        format!("InputFlux Task Scheduler: 0x{:08X}", hr.0 as u32),
     )
 }
 
 impl TaskAccess {
     fn open(sid: String) -> Result<Self, (i32, String)> {
-        let name = BSTR::from(format!("PulseTrace-{sid}"));
+        let name = BSTR::from(format!("InputFlux-{sid}"));
         // SAFETY: standard TaskScheduler COM activation; caller initialized COM on thread.
         let service: ITaskService =
             unsafe { CoCreateInstance(&TaskScheduler, None, CLSCTX_INPROC_SERVER) }
@@ -441,26 +451,32 @@ impl TaskAccess {
         unsafe { exec.Path(&mut path_bstr) }.map_err(|e| hresult_err(e.code()))?;
         let exe = PathBuf::from(path_bstr.to_string());
         Ok(exe.is_absolute()
-            && exe
-                .file_name()
-                .is_some_and(|n| n.eq_ignore_ascii_case("PulseTrace.exe"))
+            && exe.file_name().is_some_and(is_app_exe)
             && exact.is_none_or(|e| same_path(&exe, e)))
     }
 
+    fn delete_legacy_task(&self) {
+        let legacy = BSTR::from(format!("PulseTrace-{}", self.sid));
+        // SAFETY: best-effort cleanup of legacy PulseTrace-<sid> logon task during migration.
+        let _ = unsafe { self.folder.DeleteTask(&legacy, 0) };
+    }
+
     fn remove(&mut self) -> Result<(), (i32, String)> {
+        self.delete_legacy_task();
         if self.existing.is_none() {
             return Ok(());
         }
         if !self.owns(None)? {
             return Err((0, "Startup task name already in use".into()));
         }
-        // SAFETY: owned PulseTrace task in root folder.
+        // SAFETY: owned InputFlux task in root folder.
         unsafe { self.folder.DeleteTask(&self.name, 0) }.map_err(|e| hresult_err(e.code()))?;
         self.existing = None;
         Ok(())
     }
 
     fn enable(&mut self, exe: &Path, data: &Path) -> Result<(), (i32, String)> {
+        self.delete_legacy_task();
         if self.existing.is_some() && !self.owns(None)? {
             return Err((0, "Startup task name already in use".into()));
         }
@@ -609,7 +625,7 @@ pub(crate) fn write_startup_error(stage: &str, error: u32) {
         return;
     }
     let dir = PathBuf::from(OsString::from_wide(&temp[..count]));
-    let path = dir.join("PulseTrace-startup-error.log");
+    let path = dir.join("InputFlux-startup-error.log");
     // SAFETY: CoCreateGuid has no prerequisites.
     let Ok(guid) = (unsafe { CoCreateGuid() }) else {
         return;
@@ -628,7 +644,7 @@ pub(crate) fn write_startup_error(stage: &str, error: u32) {
     // SAFETY: GetSystemTime has no prerequisites.
     let utc = unsafe { GetSystemTime() };
     let mut message = format!(
-        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z PulseTrace startup failed\nStage: {stage}\n",
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z InputFlux startup failed\nStage: {stage}\n",
         utc.wYear, utc.wMonth, utc.wDay, utc.wHour, utc.wMinute, utc.wSecond
     );
     if error != 0 {

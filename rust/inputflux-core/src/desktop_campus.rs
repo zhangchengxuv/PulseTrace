@@ -39,7 +39,7 @@ use windows::{
     core::{HRESULT, PCWSTR, PWSTR, s, w},
 };
 
-const PORTAL_CLASS: PCWSTR = w!("PulseTrace.CampusPortal");
+const PORTAL_CLASS: PCWSTR = w!("InputFlux.CampusPortal");
 const SCAN_TIMER: usize = 1;
 const REFRESH_TIMER: usize = 2;
 const IDI_PULSETRACE: usize = 101;
@@ -1065,7 +1065,7 @@ impl CampusPortalHandle {
                     CreateWindowExW(
                         WINDOW_EX_STYLE(0),
                         PORTAL_CLASS,
-                        w!("PulseTrace · Campus Portal"),
+                        w!("InputFlux · Campus Portal"),
                         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                         CW_USEDEFAULT,
                         CW_USEDEFAULT,

@@ -1,6 +1,6 @@
-# PulseTrace
+# InputFlux
 
-A local keyboard, mouse, application usage and network activity monitor for Windows.
+A local keyboard, mouse, application usage and network activity monitor for Windows (formerly PulseTrace).
 
 [简体中文](README.md) · **English**
 
@@ -64,8 +64,8 @@ Program files listed by the installer used in that measurement total **11.07 MiB
 
 Windows 10/11 x64 with Microsoft Edge WebView2 Evergreen Runtime is required.
 
-- **Installer**: run `PulseTrace-Setup-*.exe`; data lives in the installation's `data` folder and is retained by default on uninstall.
-- **Portable**: extract the complete ZIP, retain Web assets, DLLs and helper, then run `PulseTrace.exe`.
+- **Installer**: run `InputFlux-Setup-*.exe`; data lives in the installation's `data` folder and is retained by default on uninstall (upgrades automatically migrate legacy PulseTrace data, service, and startup entries).
+- **Portable**: extract the complete ZIP, retain Web assets, DLLs and helper, then run `InputFlux.exe`.
 
 **v1.0.3** fixes silent background exits during campus portal sync, improves Windows 10 frosted backdrop fallback, and adds live backdrop status hints in Settings. Upgrades keep SQLite schema 9. [v1.0.3 release notes](docs/releases/v1.0.3.md) · [v1.0.2 release notes](docs/releases/v1.0.2.md) · [User guide](docs/desktop-guide.md) · [Build from source](docs/build.md)
 
@@ -75,7 +75,7 @@ Rust · Win32 / Raw Input · WebView2 · SQLite · Cargo / CMake
 
 ## AI Development and License
 
-PulseTrace is an open-source project developed with the assistance of OpenAI Codex. Its code, interface, and documentation were created with AI assistance and validated through builds and testing. This is not an official OpenAI product.
+InputFlux (formerly PulseTrace) is an open-source project developed with the assistance of OpenAI Codex. Its code, interface, and documentation were created with AI assistance and validated through builds and testing. This is not an official OpenAI product.
 
 - **AI tool**: OpenAI Codex.
 - **Verified model**: GPT-6; unconfirmed historical models are omitted.

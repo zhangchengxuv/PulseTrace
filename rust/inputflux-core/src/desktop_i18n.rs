@@ -39,9 +39,9 @@ pub(crate) fn ui_text(key: &str) -> &'static str {
     match key {
         "tray.open" => {
             if zh {
-                "打开 PulseTrace"
+                "打开 InputFlux"
             } else {
-                "Open PulseTrace"
+                "Open InputFlux"
             }
         }
         "tray.start" => {
@@ -76,35 +76,35 @@ pub(crate) fn ui_text(key: &str) -> &'static str {
             if zh {
                 "完全退出"
             } else {
-                "Exit PulseTrace"
+                "Exit InputFlux"
             }
         }
         "tray.paused" => {
             if zh {
-                "PulseTrace · 监测已暂停"
+                "InputFlux · 监测已暂停"
             } else {
-                "PulseTrace · Monitoring paused"
+                "InputFlux · Monitoring paused"
             }
         }
         "tray.active" => {
             if zh {
-                "PulseTrace · 正在监测"
+                "InputFlux · 正在监测"
             } else {
-                "PulseTrace · Monitoring"
+                "InputFlux · Monitoring"
             }
         }
         "tray.locked" => {
             if zh {
-                "PulseTrace · 锁屏输入已暂停"
+                "InputFlux · 锁屏输入已暂停"
             } else {
-                "PulseTrace · Input paused while locked"
+                "InputFlux · Input paused while locked"
             }
         }
         "native.save_failed" => {
             if zh {
-                "PulseTrace 保存失败"
+                "InputFlux 保存失败"
             } else {
-                "PulseTrace could not save data"
+                "InputFlux could not save data"
             }
         }
         "native.save_prompt" => {
@@ -116,9 +116,9 @@ pub(crate) fn ui_text(key: &str) -> &'static str {
         }
         "native.data_title" => {
             if zh {
-                "PulseTrace 数据目录"
+                "InputFlux 数据目录"
             } else {
-                "PulseTrace data directory"
+                "InputFlux data directory"
             }
         }
         "native.data_prompt" => {
@@ -130,9 +130,9 @@ pub(crate) fn ui_text(key: &str) -> &'static str {
         }
         "native.start_failed" => {
             if zh {
-                "PulseTrace 启动失败"
+                "InputFlux 启动失败"
             } else {
-                "PulseTrace could not start"
+                "InputFlux could not start"
             }
         }
         "native.ui_failed" => {
@@ -151,9 +151,9 @@ pub(crate) fn ui_text(key: &str) -> &'static str {
         }
         "campus.alert_title" => {
             if zh {
-                "PulseTrace · 校园网提醒"
+                "InputFlux · 校园网提醒"
             } else {
-                "PulseTrace · Campus alert"
+                "InputFlux · Campus alert"
             }
         }
         "campus.alert_low_free" => {
@@ -177,6 +177,6 @@ pub(crate) fn ui_text(key: &str) -> &'static str {
                 "Free campus data and account balance are below your thresholds."
             }
         }
-        _ => "PulseTrace",
+        _ => "InputFlux",
     }
 }

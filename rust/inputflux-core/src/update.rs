@@ -193,7 +193,17 @@ pub fn trusted_url(url: &str, redirect: bool) -> bool {
 }
 fn asset(release: &Value, files: &Value, source: &str) -> Answer {
     let version = version_tag(release)?;
-    let name = format!("PulseTrace-Setup-v{version}-x64.exe");
+    let list = files.as_array().ok_or("Invalid release attachments")?;
+    let primary_name = format!("InputFlux-Setup-v{version}-x64.exe");
+    let legacy_name = format!("PulseTrace-Setup-v{version}-x64.exe");
+    let name = if list
+        .iter()
+        .any(|f| f.get("name").and_then(Value::as_str) == Some(primary_name.as_str()))
+    {
+        primary_name
+    } else {
+        legacy_name
+    };
     let mut notes = release
         .get("body")
         .map_or(Ok(""), |v| v.as_str().ok_or("Invalid release notes"))?

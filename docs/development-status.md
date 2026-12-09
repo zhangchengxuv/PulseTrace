@@ -1,4 +1,14 @@
-# PulseTrace 开发状态
+# InputFlux（原 PulseTrace）开发状态
+
+## 品牌统一更名为 InputFlux、更换新图标及旧版迁移逻辑（2026-12-10）
+
+- **新图标替换**：引入多尺寸透明 Windows 图标 [InputFlux.ico](file:///d:/05_Codex/PulseTrace/assets/InputFlux.ico) 与前端透明 PNG [app-icon.png](file:///d:/05_Codex/PulseTrace/web/desktop/assets/app-icon.png)，同步更新 `src/desktop/PulseTrace.rc`、`rust/inputflux-core/build.rs`、`installer/PulseTrace.iss`、`web/desktop/index.html` 与总览 PNG 分享卡（`summary-card.js`）。
+- **彻底重命名与 Cargo／构建链路切换**：将 Cargo crate 与目录迁至 `rust/inputflux-core`（`inputflux-core`，同步更新 `Cargo.lock` 保持 `--locked --offline` 离线构建），三个产品二进制更名为 `InputFlux.exe`、`InputFluxMaintenance.exe`、`InputFluxCollector.exe`，安装包与便携包产物名更新为 `InputFlux-Setup-v<ver>-x64.exe`、`InputFlux-v<ver>-x64.zip`，后台采集服务名更新为 `InputFluxCollector-<id>` 与命名管道 `\\.\pipe\InputFlux.Collector.v1.<id>`。
+- **对外 UI、双语与文档更新**：主窗口标题、托盘菜单与悬浮提示、校园网弹窗与通知标题、Windows PE 版本资源（`FileDescription`/`ProductName`/`OriginalFilename`）、WebView2 前端及 992 项双语词条、`README.md`/`README_EN.md` 与 `installer/PulseTrace.iss` 对外展示全部切换为 `InputFlux`。
+- **平滑升级与兼容边界**：
+  - 保留 GitHub／Gitee 远程仓库 URL 与自动更新源地址不变（待仓库手动改名后再切换）；更新器优先匹配 `InputFlux-Setup-v*` 并兼容回退 `PulseTrace-Setup-v*`，旧安装包清理同时覆盖两种前缀。
+  - 保持 SQLite schema 9、`data/` 布局、`PTDAV001` 云备份格式、DPAPI 凭据及 Inno Setup `AppId`（`{A9F4B181-98CE-426B-AE31-7112540CB549}`）不变。
+  - 在 `installer/PulseTrace.iss`、`collector_install.rs`、`desktop_maintenance.rs`、`desktop_startup.rs` 中加入完整旧版迁移：升级时优雅关闭运行中的旧版 `PulseTrace.exe`、停止并删除旧 `PulseTraceCollector-<id>` 服务与目录、自动检测并导入旧版 `PulseTrace\data`、清理旧 `PulseTrace` Run 注册表项与 `PulseTrace-<sid>` 计划任务并切换为 `InputFlux` 项、清理旧 EXE 与快捷方式。
 
 ## v1.0.3 Win10 毛玻璃兼容改进、主题状态提示与双源发布（2026-12-10）
 

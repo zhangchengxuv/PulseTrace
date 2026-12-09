@@ -154,11 +154,14 @@ pub fn run_service(id: &str, owner_sid: &str) -> Result<(), String> {
         .map_err(|e| format!("COLLECTOR_SERVICE_DISPATCH: {}", e.code().0 as u32 & 0xffff))
 }
 pub(crate) fn service_name(id: &str) -> String {
+    format!("InputFluxCollector-{}", id.to_ascii_lowercase())
+}
+pub(crate) fn legacy_service_name(id: &str) -> String {
     format!("PulseTraceCollector-{}", id.to_ascii_lowercase())
 }
 pub(crate) fn pipe_name(id: &str) -> String {
     format!(
-        "\\\\.\\pipe\\PulseTrace.Collector.v1.{}",
+        "\\\\.\\pipe\\InputFlux.Collector.v1.{}",
         id.to_ascii_lowercase()
     )
 }

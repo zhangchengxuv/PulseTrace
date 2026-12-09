@@ -1,4 +1,4 @@
-﻿; Version comes only from CMake metadata. No user database is a [Files] entry.
+; Version comes only from CMake metadata. No user database is a [Files] entry.
 #ifndef AppVersion
  #error AppVersion is required
 #endif
@@ -10,22 +10,22 @@
 #endif
 [Setup]
 AppId={#SetupAppId}
-AppName=PulseTrace
+AppName=InputFlux
 AppVersion={#AppVersion}
-AppVerName=PulseTrace {#AppVersion}
-AppPublisher=PulseTrace Project
+AppVerName=InputFlux {#AppVersion}
+AppPublisher=InputFlux Project
 AppPublisherURL=https://github.com/zhangchengxuv/PulseTrace
 DefaultDirName={code:DefaultInstallPath}
-DefaultGroupName={param:GROUP|PulseTrace}
+DefaultGroupName={param:GROUP|InputFlux}
 PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog commandline
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 SetupArchitecture=x64
 OutputDir={#OutputDir}
-OutputBaseFilename=PulseTrace-Setup-v{#AppVersion}-x64
-SetupIconFile={#SourceRoot}\assets\PulseTrace.ico
-UninstallDisplayIcon={app}\PulseTrace.exe
+OutputBaseFilename=InputFlux-Setup-v{#AppVersion}-x64
+SetupIconFile={#SourceRoot}\assets\InputFlux.ico
+UninstallDisplayIcon={app}\InputFlux.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -48,8 +48,8 @@ english.desktop=Create a desktop shortcut
 chinesesimp.desktop=创建桌面快捷方式
 english.importtask=Import portable history (optional)
 chinesesimp.importtask=导入便携版历史数据（可选）
-english.start=Start PulseTrace
-chinesesimp.start=启动 PulseTrace
+english.start=Start InputFlux
+chinesesimp.start=启动 InputFlux
 english.datapreview=Data directory: %1
 chinesesimp.datapreview=数据目录：%1
 english.fallback=Drive D is unavailable. The default uses your user application directory. You can choose another location.
@@ -78,8 +78,8 @@ english.patherror=The directory is not writable or does not support secure permi
 chinesesimp.patherror=安装目录不可写或不支持安全文件权限。请选择其他目录；若需提升权限，请退出并明确选择管理员安装。
 english.identityerror=The original signed-in user could not be identified. Installation stopped to avoid granting data access to the wrong account.
 chinesesimp.identityerror=无法确定最初登录用户，已停止安装，以免把数据权限授予错误账户。
-english.closeerror=Fully exit PulseTrace from its tray menu, resolve save errors, and retry. The installer will not force-terminate it.
-chinesesimp.closeerror=请从系统托盘完全退出 PulseTrace，解决保存错误后重试。安装器不会强制结束进程。
+english.closeerror=Fully exit InputFlux (or previous PulseTrace) from its tray menu, resolve save errors, and retry. The installer will not force-terminate it.
+chinesesimp.closeerror=请从系统托盘完全退出 InputFlux（或旧版 PulseTrace），解决保存错误后重试。安装器不会强制结束进程。
 english.backuperror=A consistent backup could not be created. Upgrade has not started; existing data is unchanged.
 chinesesimp.backuperror=无法创建一致性备份，升级未开始，原有数据保持不变。
 english.importerror=Data copy or validation failed. Original data is preserved. Check destination diagnostics and retry with a new empty directory.
@@ -88,8 +88,8 @@ english.permissionerror=Could not secure program/data permissions. Choose anothe
 chinesesimp.permissionerror=无法安全设置程序或数据目录权限，请选择其他安装目录。不会修改上级 Program Files 的权限。
 english.runtime=Microsoft Edge WebView2 Runtime is required. Install the Evergreen Runtime from Microsoft and reopen the app. It is not installed automatically.
 chinesesimp.runtime=需要 Microsoft Edge WebView2 Runtime。请从微软官网下载 Evergreen Runtime 后重新打开应用。安装器不会自动安装运行时。
-english.uninstallerror=Fully exit PulseTrace from its tray menu and retry. Historical data was not deleted.
-chinesesimp.uninstallerror=请从托盘完全退出 PulseTrace 后重试。历史数据未删除。
+english.uninstallerror=Fully exit InputFlux from its tray menu and retry. Historical data was not deleted.
+chinesesimp.uninstallerror=请从托盘完全退出 InputFlux 后重试。历史数据未删除。
 english.readydata=Data is stored at: %1. Uninstall keeps history by default.
 chinesesimp.readydata=数据保存在：%1。卸载默认保留历史。
 english.collectorerror=Could not install, stop or remove the network collector. Retry with administrator installation. The main window runs with normal user permissions.
@@ -102,9 +102,9 @@ chinesesimp.collectorlimited=当前用户安装不包含后台组件，Windows �
 Name: desktopicon; Description: "{cm:desktop}"; Flags: unchecked
 Name: portableimport; Description: "{cm:importtask}"; Flags: unchecked
 [Files]
-Source: "{#StageDir}\PulseTraceCollector.exe"; DestDir: "{commonpf64}\PulseTrace Collector\{#CollectorId}"; Flags: ignoreversion; Check: IsAdminInstallMode
-Source: "{#StageDir}\PulseTrace.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#StageDir}\PulseTraceMaintenance.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#StageDir}\InputFluxCollector.exe"; DestDir: "{commonpf64}\InputFlux Collector\{#CollectorId}"; Flags: ignoreversion; Check: IsAdminInstallMode
+Source: "{#StageDir}\InputFlux.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#StageDir}\InputFluxMaintenance.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\WebView2Loader.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\web\desktop\*"; DestDir: "{app}\web\desktop"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs
@@ -114,14 +114,18 @@ Source: "{#StageDir}\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignorever
 Source: "{#StageDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [InstallDelete]
+Type: files; Name: "{app}\PulseTrace.exe"
+Type: files; Name: "{app}\PulseTraceMaintenance.exe"
 Type: files; Name: "{app}\PulseTraceWidget.exe"
 Type: files; Name: "{app}\web\desktop\widget-view.js"
+Type: files; Name: "{group}\PulseTrace.lnk"
+Type: files; Name: "{userdesktop}\PulseTrace.lnk"
 
 [Icons]
-Name: "{group}\PulseTrace"; Filename: "{app}\PulseTrace.exe"
-Name: "{userdesktop}\PulseTrace"; Filename: "{app}\PulseTrace.exe"; Tasks: desktopicon
+Name: "{group}\InputFlux"; Filename: "{app}\InputFlux.exe"
+Name: "{userdesktop}\InputFlux"; Filename: "{app}\InputFlux.exe"; Tasks: desktopicon
 [Run]
-Filename: "{app}\PulseTrace.exe"; Description: "{cm:start}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+Filename: "{app}\InputFlux.exe"; Description: "{cm:start}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 [UninstallDelete]
 Type: files; Name: "{app}\installed.ini"
 [Code]
@@ -136,12 +140,34 @@ function Quote(const S: String): String;
 begin Result := '"' + S + '"'; end;
 
 function CollectorExecutable: String;
+begin Result := ExpandConstant('{commonpf64}\InputFlux Collector\{#CollectorId}\InputFluxCollector.exe'); end;
+
+function LegacyCollectorExecutable: String;
 begin Result := ExpandConstant('{commonpf64}\PulseTrace Collector\{#CollectorId}\PulseTraceCollector.exe'); end;
 
 function CollectorCommand(const Operation, Owner: String): Boolean;
 var ExitCode: Integer;
 begin
  Result := Exec(CollectorExecutable, Operation + ' {#CollectorId} ' + Quote(Owner), '', SW_HIDE, ewWaitUntilTerminated, ExitCode) and (ExitCode = 0);
+end;
+
+procedure RemoveLegacyCollector(const Owner: String);
+var ExitCode: Integer; LegacyExe, LegacyDir: String;
+begin
+ LegacyExe := LegacyCollectorExecutable;
+ if FileExists(LegacyExe) then begin
+  Exec(LegacyExe, '--remove {#CollectorId} ' + Quote(Owner), '', SW_HIDE, ewWaitUntilTerminated, ExitCode);
+  DeleteFile(LegacyExe);
+  LegacyDir := ExtractFileDir(LegacyExe);
+  RemoveDir(LegacyDir);
+  RemoveDir(ExtractFileDir(LegacyDir));
+ end;
+end;
+
+function ReadInstallIni(const Key, IniPath: String): String;
+begin
+ Result := GetIniString('InputFlux', Key, '', IniPath);
+ if Result = '' then Result := GetIniString('PulseTrace', Key, '', IniPath);
 end;
 
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo, MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
@@ -160,8 +186,8 @@ end;
 function DefaultInstallPath(Param: String): String;
 begin
   { Used before InitializeWizard: never read WizardForm, WizardDirValue or app. }
-  if DirExists('D:\') then Result := 'D:\Program Files (x86)\PulseTrace'
-  else Result := ExpandConstant('{localappdata}\Programs\PulseTrace');
+  if DirExists('D:\') then Result := 'D:\Program Files (x86)\InputFlux'
+  else Result := ExpandConstant('{localappdata}\Programs\InputFlux');
 end;
 
 function SelectedInstallPath: String;
@@ -177,9 +203,13 @@ function DetectLegacySource(const InstallPath: String): String;
 var Existing: String;
 begin
   Result := '';
-  Existing := GetIniString('PulseTrace', 'DataDirectory', '', AddBackslash(InstallPath)+'installed.ini');
+  Existing := ReadInstallIni('DataDirectory', AddBackslash(InstallPath)+'installed.ini');
   if (Existing <> '') and (CompareText(Existing, DataDirectoryFor(InstallPath)) <> 0) and FileExists(AddBackslash(Existing)+'monitor.db') then Result := Existing;
-  if (Result = '') and not HasOption('NOLEGACYDETECT') and FileExists(ExpandConstant('{localappdata}\PulseTrace\data\monitor.db')) then Result := ExpandConstant('{localappdata}\PulseTrace\data');
+  if (Result = '') and not HasOption('NOLEGACYDETECT') then begin
+    if (CompareText('D:\Program Files (x86)\PulseTrace\data', DataDirectoryFor(InstallPath)) <> 0) and FileExists('D:\Program Files (x86)\PulseTrace\data\monitor.db') then Result := 'D:\Program Files (x86)\PulseTrace\data'
+    else if (CompareText(ExpandConstant('{localappdata}\Programs\PulseTrace\data'), DataDirectoryFor(InstallPath)) <> 0) and FileExists(ExpandConstant('{localappdata}\Programs\PulseTrace\data\monitor.db')) then Result := ExpandConstant('{localappdata}\Programs\PulseTrace\data')
+    else if FileExists(ExpandConstant('{localappdata}\PulseTrace\data\monitor.db')) then Result := ExpandConstant('{localappdata}\PulseTrace\data');
+  end;
 end;
 
 procedure RefreshImportSource;
@@ -194,7 +224,7 @@ end;
 procedure ExtractMaintenance;
 begin
   if MaintenanceReady then Exit;
-  ExtractTemporaryFile('PulseTraceMaintenance.exe');
+  ExtractTemporaryFile('InputFluxMaintenance.exe');
   MaintenanceReady := True;
 end;
 
@@ -202,7 +232,7 @@ function Maintain(const Args: String): Boolean;
 var ExitCode: Integer;
 begin
   ExtractMaintenance;
-  Result := Exec(ExpandConstant('{tmp}\PulseTraceMaintenance.exe'), Args, '', SW_HIDE, ewWaitUntilTerminated, ExitCode) and (ExitCode = 0);
+  Result := Exec(ExpandConstant('{tmp}\InputFluxMaintenance.exe'), Args, '', SW_HIDE, ewWaitUntilTerminated, ExitCode) and (ExitCode = 0);
 end;
 
 function RestorePermissions: Boolean;
@@ -270,18 +300,19 @@ begin
   PreparedApp := SelectedInstallPath; DataPath := DataDirectoryFor(PreparedApp); BackupPath := '';
   if not Maintain('--check-install-path ' + Quote(PreparedApp)) then begin Result := CustomMessage('patherror'); Exit; end;
   ExtractMaintenance; SIDFile := ExpandConstant('{tmp}\original-user.sid');
-  if not ExecAsOriginalUser(ExpandConstant('{tmp}\PulseTraceMaintenance.exe'), '--write-user-sid ' + Quote(SIDFile), '', SW_HIDE, ewWaitUntilTerminated, ExitCode) or (ExitCode <> 0) or not LoadStringFromFile(SIDFile, SIDBytes) then begin Result := CustomMessage('identityerror'); Exit; end;
+  if not ExecAsOriginalUser(ExpandConstant('{tmp}\InputFluxMaintenance.exe'), '--write-user-sid ' + Quote(SIDFile), '', SW_HIDE, ewWaitUntilTerminated, ExitCode) or (ExitCode <> 0) or not LoadStringFromFile(SIDFile, SIDBytes) then begin Result := CustomMessage('identityerror'); Exit; end;
   OriginalSID := Trim(String(SIDBytes));
-  Owner := GetIniString('PulseTrace', 'OwnerSID', '', AddBackslash(PreparedApp)+'installed.ini');
+  Owner := ReadInstallIni('OwnerSID', AddBackslash(PreparedApp)+'installed.ini');
   if (Owner <> '') and (Owner <> OriginalSID) then begin Result := CustomMessage('identityerror'); Exit; end;
-  if (GetIniString('PulseTrace', 'CollectorId', '', AddBackslash(PreparedApp)+'installed.ini') <> '') and not IsAdminInstallMode then begin Result := CustomMessage('collectorerror'); Exit; end;
-  if FileExists(AddBackslash(PreparedApp)+'PulseTrace.exe') then begin
-    if not Maintain('--close ' + Quote(AddBackslash(PreparedApp)+'PulseTrace.exe')) then begin Result := CustomMessage('closeerror'); Exit; end;
+  if (ReadInstallIni('CollectorId', AddBackslash(PreparedApp)+'installed.ini') <> '') and not IsAdminInstallMode then begin Result := CustomMessage('collectorerror'); Exit; end;
+  if FileExists(AddBackslash(PreparedApp)+'InputFlux.exe') or FileExists(AddBackslash(PreparedApp)+'PulseTrace.exe') then begin
+    if FileExists(AddBackslash(PreparedApp)+'InputFlux.exe') and not Maintain('--close ' + Quote(AddBackslash(PreparedApp)+'InputFlux.exe')) then begin Result := CustomMessage('closeerror'); Exit; end;
+    if FileExists(AddBackslash(PreparedApp)+'PulseTrace.exe') and not Maintain('--close ' + Quote(AddBackslash(PreparedApp)+'PulseTrace.exe')) then begin Result := CustomMessage('closeerror'); Exit; end;
     if not Maintain('--permissions ' + Quote(PreparedApp) + ' ' + Quote(OriginalSID) + ' unlock') then begin Result := CustomMessage('permissionerror'); Exit; end;
     PermissionsUnlocked := True; UnlockedApp := PreparedApp;
   end;
   Source := ImportPage.Values[0];
-  Existing := GetIniString('PulseTrace', 'DataDirectory', '', AddBackslash(PreparedApp)+'installed.ini');
+  Existing := ReadInstallIni('DataDirectory', AddBackslash(PreparedApp)+'installed.ini');
   if (Source = '') and (Existing <> '') and (CompareText(Existing,DataPath) <> 0) then Source := Existing;
   if (Source <> '') and (CompareText(Source,DataPath) <> 0) and FileExists(AddBackslash(Source)+'monitor.db') then begin
     if FileExists(AddBackslash(DataPath)+'monitor.db') then begin
@@ -299,8 +330,11 @@ begin
     BackupPath := AddBackslash(DataPath)+'backups\upgrade-'+GetDateTimeString('yyyymmdd-hhnnss-zzz','-',':');
     if not Maintain('--backup ' + Quote(DataPath) + ' ' + Quote(BackupPath)) then begin Result := CustomMessage('backuperror'); Exit; end;
   end;
-  if IsAdminInstallMode and FileExists(CollectorExecutable) then
-    if not CollectorCommand('--stop', OriginalSID) then begin Result := CustomMessage('collectorerror'); Exit; end;
+  if IsAdminInstallMode then begin
+    RemoveLegacyCollector(OriginalSID);
+    if FileExists(CollectorExecutable) then
+      if not CollectorCommand('--stop', OriginalSID) then begin Result := CustomMessage('collectorerror'); Exit; end;
+  end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -308,12 +342,12 @@ var ExitCode: Integer; InitialLanguage: String;
 begin
  if CurStep = ssPostInstall then begin
   if not ForceDirectories(DataPath) then RaiseException(CustomMessage('patherror'));
-  SetIniString('PulseTrace','DataDirectory',DataPath,AddBackslash(PreparedApp)+'installed.ini');
-  SetIniString('PulseTrace','OwnerSID',OriginalSID,AddBackslash(PreparedApp)+'installed.ini');
-  SetIniString('PulseTrace','LayoutVersion','2',AddBackslash(PreparedApp)+'installed.ini');
+  SetIniString('InputFlux','DataDirectory',DataPath,AddBackslash(PreparedApp)+'installed.ini');
+  SetIniString('InputFlux','OwnerSID',OriginalSID,AddBackslash(PreparedApp)+'installed.ini');
+  SetIniString('InputFlux','LayoutVersion','2',AddBackslash(PreparedApp)+'installed.ini');
   if ActiveLanguage = 'chinesesimp' then InitialLanguage := 'zh-CN' else InitialLanguage := 'en-US';
   if not FileExists(AddBackslash(DataPath)+'config.json') then SaveStringToFile(AddBackslash(DataPath)+'config.json','{"language":"'+InitialLanguage+'"}',False);
-  if BackupPath <> '' then SetIniString('PulseTrace','UpgradeBackup',BackupPath,AddBackslash(PreparedApp)+'installed.ini');
+  if BackupPath <> '' then SetIniString('InputFlux','UpgradeBackup',BackupPath,AddBackslash(PreparedApp)+'installed.ini');
   if not Maintain('--permissions ' + Quote(PreparedApp) + ' ' + Quote(OriginalSID) + ' seal') then RaiseException(CustomMessage('permissionerror'));
   if not Maintain('--existing-autostart ' + Quote(PreparedApp) + ' ' + Quote(OriginalSID) + ' migrate') then RaiseException(CustomMessage('identityerror'));
   PermissionsUnlocked := False; UnlockedApp := '';
@@ -322,9 +356,9 @@ begin
       CollectorCommand('--remove', OriginalSID);
       RaiseException(CustomMessage('collectorerror'));
     end;
-    SetIniString('PulseTrace','CollectorId','{#CollectorId}',AddBackslash(PreparedApp)+'installed.ini');
+    SetIniString('InputFlux','CollectorId','{#CollectorId}',AddBackslash(PreparedApp)+'installed.ini');
   end;
-  if not Exec(AddBackslash(PreparedApp)+'PulseTraceMaintenance.exe','--runtime-check','',SW_HIDE,ewWaitUntilTerminated,ExitCode) or (ExitCode <> 0) then if not WizardSilent then MsgBox(CustomMessage('runtime')+#13#10+'https://developer.microsoft.com/microsoft-edge/webview2/',mbInformation,MB_OK);
+  if not Exec(AddBackslash(PreparedApp)+'InputFluxMaintenance.exe','--runtime-check','',SW_HIDE,ewWaitUntilTerminated,ExitCode) or (ExitCode <> 0) then if not WizardSilent then MsgBox(CustomMessage('runtime')+#13#10+'https://developer.microsoft.com/microsoft-edge/webview2/',mbInformation,MB_OK);
  end;
 end;
 
@@ -336,14 +370,15 @@ end;
 function InitializeUninstall: Boolean;
 var ExitCode: Integer; Owner: String;
 begin
- Result := Exec(ExpandConstant('{app}\PulseTraceMaintenance.exe'),'--close '+Quote(ExpandConstant('{app}\PulseTrace.exe')),'',SW_HIDE,ewWaitUntilTerminated,ExitCode) and (ExitCode=0);
+ Result := Exec(ExpandConstant('{app}\InputFluxMaintenance.exe'),'--close '+Quote(ExpandConstant('{app}\InputFlux.exe')),'',SW_HIDE,ewWaitUntilTerminated,ExitCode) and (ExitCode=0);
  if not Result then begin MsgBox(CustomMessage('uninstallerror'),mbError,MB_OK); Exit; end;
- Owner := GetIniString('PulseTrace','OwnerSID','',ExpandConstant('{app}\installed.ini'));
- if GetIniString('PulseTrace','CollectorId','',ExpandConstant('{app}\installed.ini')) <> '' then begin
+ Owner := ReadInstallIni('OwnerSID',ExpandConstant('{app}\installed.ini'));
+ if ReadInstallIni('CollectorId',ExpandConstant('{app}\installed.ini')) <> '' then begin
+   RemoveLegacyCollector(Owner);
    Result := (Owner <> '') and CollectorCommand('--remove', Owner);
    if not Result then begin MsgBox(CustomMessage('collectorerror'),mbError,MB_OK); Exit; end;
  end;
- if Owner <> '' then Result := Exec(ExpandConstant('{app}\PulseTraceMaintenance.exe'),'--permissions '+Quote(ExpandConstant('{app}'))+' '+Quote(Owner)+' unlock','',SW_HIDE,ewWaitUntilTerminated,ExitCode) and (ExitCode=0);
+ if Owner <> '' then Result := Exec(ExpandConstant('{app}\InputFluxMaintenance.exe'),'--permissions '+Quote(ExpandConstant('{app}'))+' '+Quote(Owner)+' unlock','',SW_HIDE,ewWaitUntilTerminated,ExitCode) and (ExitCode=0);
  if not Result then begin MsgBox(CustomMessage('permissionerror'),mbError,MB_OK); Exit; end;
- if Owner <> '' then Result := Exec(ExpandConstant('{app}\PulseTraceMaintenance.exe'),'--existing-autostart '+Quote(ExpandConstant('{app}'))+' '+Quote(Owner)+' remove','',SW_HIDE,ewWaitUntilTerminated,ExitCode) and (ExitCode=0);
+ if Owner <> '' then Result := Exec(ExpandConstant('{app}\InputFluxMaintenance.exe'),'--existing-autostart '+Quote(ExpandConstant('{app}'))+' '+Quote(Owner)+' remove','',SW_HIDE,ewWaitUntilTerminated,ExitCode) and (ExitCode=0);
 end;

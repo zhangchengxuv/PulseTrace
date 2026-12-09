@@ -63,12 +63,17 @@ function drawSummaryCard(canvas,period,metrics,light){
  gradient.addColorStop(0,palette.accent);gradient.addColorStop(1,palette.violet);
  ctx.fillStyle=gradient;ctx.fillRect(0,0,w,9);
  rect(padding,48,42,42,11,palette.panel,palette.line);
- ctx.strokeStyle=palette.blue;ctx.lineWidth=2.5;ctx.lineJoin='round';ctx.beginPath();
- for(const [index,[x,y]] of [[8,22],[15,22],[19,12],[24,31],[28,20],[34,20]].entries()){
-  if(index)ctx.lineTo(padding+x,48+y);else ctx.moveTo(padding+x,48+y);
+ const brandLogo=document.querySelector('.brand img');
+ if(brandLogo?.complete&&brandLogo.naturalWidth){
+  ctx.drawImage(brandLogo,padding+5,53,32,32);
+ }else{
+  ctx.strokeStyle=palette.blue;ctx.lineWidth=2.5;ctx.lineJoin='round';ctx.beginPath();
+  for(const [index,[x,y]] of [[8,22],[15,22],[19,12],[24,31],[28,20],[34,20]].entries()){
+   if(index)ctx.lineTo(padding+x,48+y);else ctx.moveTo(padding+x,48+y);
+  }
+  ctx.stroke();
  }
- ctx.stroke();
- text('PulseTrace',padding+56,77,250,24,650,palette.blue);
+ text('InputFlux',padding+56,77,250,24,650,palette.blue);
  text(tr('summary.title'),padding,143,w-2*padding,49,700,palette.text);
  text(period,padding,182,w-2*padding,24,500,palette.muted);
  const tileWidth=(w-2*padding-(columns-1)*gutter)/columns;

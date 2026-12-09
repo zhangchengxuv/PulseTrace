@@ -4,7 +4,7 @@ $root=Split-Path -Parent $PSScriptRoot
 $build=Join-Path $root $BuildDirectory
 $version=Get-Content -LiteralPath (Join-Path $build 'version.json') -Raw | ConvertFrom-Json
 if($version.configuration -ne 'Release' -or $version.architecture -ne 'x64'){throw 'Only x64 Release artifacts can be packaged'}
-$stage=Join-Path $root "build\release\PulseTrace-v$($version.version)-x64"
+$stage=Join-Path $root "build\release\InputFlux-v$($version.version)-x64"
 $output=if([IO.Path]::IsPathRooted($OutputDirectory)){$OutputDirectory}else{Join-Path $root $OutputDirectory}
 $iscc=if([IO.Path]::IsPathRooted($Compiler)){$Compiler}else{Join-Path $root $Compiler}
 if(-not(Test-Path -LiteralPath $iscc)){throw 'Inno Setup compiler missing; run tools/bootstrap-inno.ps1'}
@@ -20,6 +20,6 @@ if($SetupAppId){
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 & $iscc @arguments (Join-Path $root 'installer\PulseTrace.iss')
 if($LASTEXITCODE -ne 0){throw 'Inno Setup compilation failed'}
-$file=Join-Path $output "PulseTrace-Setup-v$($version.version)-x64.exe"
+$file=Join-Path $output "InputFlux-Setup-v$($version.version)-x64.exe"
 "$((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower())  $([IO.Path]::GetFileName($file))" | Set-Content -LiteralPath ($file+'.sha256') -Encoding ASCII
 Write-Output $file

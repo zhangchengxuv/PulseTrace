@@ -162,16 +162,28 @@ fn resolve_data_dir(exe_dir: &Path, override_path: &Path) -> Result<PathBuf, Str
     if marker.exists() {
         let mut buf = vec![0u16; 32768];
         let w_marker = wide(marker.as_os_str());
-        // SAFETY: reads legacy DataDirectory key from installed.ini if present.
-        let n = unsafe {
+        // SAFETY: reads legacy DataDirectory key from installed.ini (InputFlux or legacy PulseTrace).
+        let mut n = unsafe {
             GetPrivateProfileStringW(
-                w!("PulseTrace"),
+                w!("InputFlux"),
                 w!("DataDirectory"),
                 w!(""),
                 Some(&mut buf),
                 PCWSTR(w_marker.as_ptr()),
             )
         } as usize;
+        if n == 0 {
+            // SAFETY: fallback to legacy PulseTrace section in installed.ini.
+            n = unsafe {
+                GetPrivateProfileStringW(
+                    w!("PulseTrace"),
+                    w!("DataDirectory"),
+                    w!(""),
+                    Some(&mut buf),
+                    PCWSTR(w_marker.as_ptr()),
+                )
+            } as usize;
+        }
         if n > 0 {
             let old = PathBuf::from(OsString::from_wide(&buf[..n]));
             let old_c = strip_verbatim(fs::canonicalize(&old).unwrap_or_else(|_| old.clone()))
@@ -191,6 +203,11 @@ fn resolve_data_dir(exe_dir: &Path, override_path: &Path) -> Result<PathBuf, Str
 
 fn maintenance_message() -> u32 {
     // SAFETY: constant NUL-terminated message name.
+    unsafe { RegisterWindowMessageW(w!("InputFlux.GracefulUpgradeExit.v1")) }
+}
+
+fn legacy_maintenance_message() -> u32 {
+    // SAFETY: constant NUL-terminated legacy PulseTrace upgrade message name.
     unsafe { RegisterWindowMessageW(w!("PulseTrace.GracefulUpgradeExit.v1")) }
 }
 
@@ -744,7 +761,7 @@ impl App {
                 let _ = dialog
                     .SetOptions(FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT | FOS_PATHMUSTEXIST);
                 let _ = dialog.SetDefaultExtension(w!("png"));
-                let _ = dialog.SetFileName(w!("PulseTrace-summary.png"));
+                let _ = dialog.SetFileName(w!("InputFlux-summary.png"));
                 match dialog.Show(Some(self.window)) {
                     Ok(()) => {}
                     Err(e) if e.code() == ERROR_CANCELLED.to_hresult() => return Ok(false),
@@ -1146,7 +1163,7 @@ impl App {
                             MessageBoxW(
                                 Some(hwnd),
                                 PCWSTR(w_msg.as_ptr()),
-                                w!("PulseTrace"),
+                                w!("InputFlux"),
                                 MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
                             )
                         };
@@ -1522,11 +1539,15 @@ impl App {
     }
 
     fn on_message(rc: &Rc<RefCell<Self>>, h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-        let (maint, taskbar) = {
+        let (maint, legacy_maint, taskbar) = {
             let s = rc.borrow();
-            (s.maint_message, s.taskbar_message)
+            (
+                s.maint_message,
+                legacy_maintenance_message(),
+                s.taskbar_message,
+            )
         };
-        if m == maint {
+        if m == maint || m == legacy_maint {
             rc.borrow_mut().quit();
             return LRESULT(0);
         }
@@ -1685,7 +1706,7 @@ impl App {
                         } else {
                             None
                         };
-                        let mut title: Vec<u16> = "PulseTrace".encode_utf16().collect();
+                        let mut title: Vec<u16> = "InputFlux".encode_utf16().collect();
                         DrawTextW(
                             dc,
                             &mut title,
@@ -2517,7 +2538,7 @@ fn run_app(instance: HINSTANCE, options: &Options) -> Result<i32, (&'static str,
         hash ^= lower as u64;
         hash = hash.wrapping_mul(1099511628211);
     }
-    let mutex_name = wide(OsStr::new(&format!("Local\\PulseTrace-{hash}")));
+    let mutex_name = wide(OsStr::new(&format!("Local\\InputFlux-{hash}")));
     // SAFETY: creates named single-instance mutex.
     let mutex = unsafe { CreateMutexW(None, false, PCWSTR(mutex_name.as_ptr())) }
         .map_err(|_| (stage, "Cannot create single-instance lock".to_owned()))?;
@@ -2528,11 +2549,11 @@ fn run_app(instance: HINSTANCE, options: &Options) -> Result<i32, (&'static str,
             let _ = CloseHandle(mutex);
         }
         if !options.background {
-            // SAFETY: wakes existing PulseTrace desktop window.
-            if let Ok(existing) = unsafe { FindWindowW(w!("PulseTrace.Desktop"), PCWSTR::null()) }
+            // SAFETY: wakes existing InputFlux desktop window.
+            if let Ok(existing) = unsafe { FindWindowW(w!("InputFlux.Desktop"), PCWSTR::null()) }
                 && !existing.is_invalid()
             {
-                // SAFETY: posts wake message to existing PulseTrace window.
+                // SAFETY: posts wake message to existing InputFlux window.
                 unsafe {
                     let _ = PostMessageW(Some(existing), WM_APP + 51, WPARAM(0), LPARAM(0));
                 }
@@ -2654,7 +2675,7 @@ fn run_app(instance: HINSTANCE, options: &Options) -> Result<i32, (&'static str,
         hInstance: instance,
         hCursor: cursor,
         hIcon: icon,
-        lpszClassName: w!("PulseTrace.Desktop"),
+        lpszClassName: w!("InputFlux.Desktop"),
         ..Default::default()
     };
     // SAFETY: registers main window class.
@@ -2713,8 +2734,8 @@ fn run_app(instance: HINSTANCE, options: &Options) -> Result<i32, (&'static str,
     let window = unsafe {
         CreateWindowExW(
             WINDOW_EX_STYLE(0),
-            w!("PulseTrace.Desktop"),
-            w!("PulseTrace"),
+            w!("InputFlux.Desktop"),
+            w!("InputFlux"),
             WS_OVERLAPPEDWINDOW,
             x,
             y,
@@ -2966,7 +2987,7 @@ fn run_app(instance: HINSTANCE, options: &Options) -> Result<i32, (&'static str,
         {
             drop(Box::from_raw(msg.lParam.0 as *mut PostedResponse));
         }
-        let _ = UnregisterClassW(w!("PulseTrace.Desktop"), Some(instance));
+        let _ = UnregisterClassW(w!("InputFlux.Desktop"), Some(instance));
         rc_loop
     };
 
