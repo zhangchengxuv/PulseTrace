@@ -60,14 +60,14 @@ Program files listed by the installer used in that measurement total **11.07 MiB
 
 ## Download and Install
 
-[GitHub v1.0.0](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v1.0.0) · [Gitee v1.0.0](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v1.0.0)
+[GitHub v1.0.1](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v1.0.1) · [Gitee v1.0.1](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v1.0.1)
 
 Windows 10/11 x64 with Microsoft Edge WebView2 Evergreen Runtime is required.
 
 - **Installer**: run `PulseTrace-Setup-*.exe`; data lives in the installation's `data` folder and is retained by default on uninstall.
 - **Portable**: extract the complete ZIP, retain Web assets, DLLs and helper, then run `PulseTrace.exe`.
 
-**v1.0.0** completes the full Rust rewrite with pure Rust binaries and a refined grouped UI. Upgrades keep SQLite schema 9. [v1.0.0 release notes](docs/releases/v1.0.0.md) · [v0.9.1 release notes](docs/releases/v0.9.1.md) · [User guide](docs/desktop-guide.md) · [Build from source](docs/build.md)
+**v1.0.1** adds Frosted Dark/Light Acrylic themes with unified DWM caption bars, automatic old-installer cleanup, and one-click traffic ranking enablement. Upgrades keep SQLite schema 9. [v1.0.1 release notes](docs/releases/v1.0.1.md) · [v1.0.0 release notes](docs/releases/v1.0.0.md) · [User guide](docs/desktop-guide.md) · [Build from source](docs/build.md)
 
 ## Stack
 

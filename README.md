@@ -60,14 +60,14 @@
 
 ## 下载安装
 
-[GitHub v1.0.0](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v1.0.0) · [Gitee v1.0.0](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v1.0.0)
+[GitHub v1.0.1](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v1.0.1) · [Gitee v1.0.1](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v1.0.1)
 
 Windows 10/11 x64，需要 Microsoft Edge WebView2 Evergreen Runtime。
 
 - **安装版**：运行 `PulseTrace-Setup-*.exe`；数据在安装目录的 `data`，卸载默认保留。
 - **便携版**：完整解压 ZIP，保留 Web 资源、DLL 和 helper，运行 `PulseTrace.exe`。
 
-**v1.0.0** 完成全量 Rust 重构与纯 Rust 主入口，整理界面色板与侧栏层级，沿用 SQLite schema 9。 [v1.0.0 发布说明](docs/releases/v1.0.0.md) · [v0.9.1 发布说明](docs/releases/v0.9.1.md) · [使用说明](docs/desktop-guide.md) · [源码构建](docs/build.md)
+**v1.0.1** 新增深浅双色亚克力毛玻璃主题（原生标题栏一体化）、旧安装包自动清理与流量排行一键启用，沿用 SQLite schema 9。 [v1.0.1 发布说明](docs/releases/v1.0.1.md) · [v1.0.0 发布说明](docs/releases/v1.0.0.md) · [使用说明](docs/desktop-guide.md) · [源码构建](docs/build.md)
 
 ## 技术栈
 

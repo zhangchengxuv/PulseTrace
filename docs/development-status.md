@@ -1,5 +1,10 @@
 # PulseTrace 开发状态
 
+## v1.0.1 发版准备与双源发布（2026-12-09）
+
+- 将 `cmake/version.cmake` 升至 `1.0.1`，新增双语发布说明 `docs/releases/v1.0.1.md`，更新 `README.md` 与 `README_EN.md`。
+- 重建 Portable LLVM x64 Release 产物，生成便携版 `PulseTrace-v1.0.1-x64.zip`、安装版 `PulseTrace-Setup-v1.0.1-x64.exe` 及 `.sha256` 与 `SHA256SUMS.txt`，并通过纯净 PATH 便携启动与 README 301 项检查。
+
 ## 旧安装包清理、流量排行快捷启用与亚克力毛玻璃主题（2026-12-09）
 
 - **旧安装包自动清理**：`update_service.rs` 在启动初始化、检查更新及新安装包下载完成后自动清理 `data/updates/` 下版本号 `<= 当前版本` 的历史 `PulseTrace-Setup-v*-x64.exe` 与残留 `.part` 文件，保留 `last-check.json` 及更新版本安装包；新增原生 Rust 单元测试（现共 **24** 项）。
