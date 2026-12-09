@@ -5,7 +5,7 @@ chrome.webview.addEventListener('message',event=>{const msg=event.data;if(msg.ty
 let state={},page='dashboard',rows=[],networkEvents=[],protocolSamples=[],renderKey='',loading=false,healthChecked=false,testPageApplied=false;let range=newStatisticsRange();let historyFirst=today(),boundsFetched=0;
 let nativeVisible=true,refreshTimer=0,viewGeneration=0,refreshQueued=false;const rangeMedia=matchMedia('(min-width:701px)');let filterExpanded=rangeMedia.matches;
 const pageScrollPositions=new Map();let pendingScrollTop=null;
-function applyAppearance(a){if(!a)return;document.documentElement.dataset.transparency=a.transparency?'on':'off';document.documentElement.dataset.motion=a.reduced_motion?'reduced':'normal';document.documentElement.classList.toggle('window-inactive',!a.active);if(a.reduced_motion)pageFade?.cancel();}
+function applyAppearance(a){if(!a)return;document.documentElement.dataset.transparency=a.transparency?'on':'off';document.documentElement.dataset.backdrop=a.backdrop_status||'off';document.documentElement.dataset.motion=a.reduced_motion?'reduced':'normal';document.documentElement.classList.toggle('window-inactive',!a.active);if(a.reduced_motion)pageFade?.cancel();globalThis.updateThemeStatusHint?.(a.backdrop_status);}
 function updateUiVisibility(){
  const visible=nativeVisible&&!document.hidden,zen=PulseZen.active;
  PulseRender.setVisible(visible&&!zen);

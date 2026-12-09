@@ -56,41 +56,54 @@ struct WindowCompositionAttribData {
     cb_data: usize,
 }
 
-fn apply_win10_acrylic_fallback(hwnd: HWND, enable: bool, dark: bool) {
+fn apply_win10_acrylic_fallback(hwnd: HWND, enable: bool, dark: bool) -> bool {
     type SetWcaFn = unsafe extern "system" fn(HWND, *mut WindowCompositionAttribData) -> BOOL;
     // SAFETY: optional Windows 10 SetWindowCompositionAttribute lookup in already-loaded user32.dll.
     unsafe {
         let Result::Ok(user32) = GetModuleHandleW(w!("user32.dll")) else {
-            return;
+            return false;
         };
         let Some(proc) = GetProcAddress(user32, s!("SetWindowCompositionAttribute")) else {
-            return;
+            return false;
         };
         let set_wca: SetWcaFn = std::mem::transmute(proc);
-        let mut policy = if enable {
-            AccentPolicy {
-                accent_state: 4, // ACCENT_ENABLE_ACRYLICBLURBEHIND
-                accent_flags: 2,
-                gradient_color: if dark { 0x9916_1412 } else { 0x99F8_F7F6 },
-                animation_id: 0,
-            }
-        } else {
-            AccentPolicy {
+        if !enable {
+            let mut policy = AccentPolicy {
                 accent_state: 0, // ACCENT_DISABLED
                 accent_flags: 0,
                 gradient_color: 0,
                 animation_id: 0,
+            };
+            let mut data = WindowCompositionAttribData {
+                attrib: 19, // WCA_ACCENT_POLICY
+                pv_data: (&mut policy as *mut AccentPolicy).cast(),
+                cb_data: size_of::<AccentPolicy>(),
+            };
+            return set_wca(hwnd, &mut data).as_bool();
+        }
+        // Try Win10 1803+ Acrylic (4) first, then classic Win10 BlurBehind (3).
+        for (state, flags, color) in [
+            (4u32, 2u32, if dark { 0x9916_1412 } else { 0x99F8_F7F6 }),
+            (3u32, 0u32, 0u32),
+        ] {
+            let mut policy = AccentPolicy {
+                accent_state: state,
+                accent_flags: flags,
+                gradient_color: color,
+                animation_id: 0,
+            };
+            let mut data = WindowCompositionAttribData {
+                attrib: 19, // WCA_ACCENT_POLICY
+                pv_data: (&mut policy as *mut AccentPolicy).cast(),
+                cb_data: size_of::<AccentPolicy>(),
+            };
+            if set_wca(hwnd, &mut data).as_bool() {
+                return true;
             }
-        };
-        let mut data = WindowCompositionAttribData {
-            attrib: 19, // WCA_ACCENT_POLICY
-            pv_data: (&mut policy as *mut AccentPolicy).cast(),
-            cb_data: size_of::<AccentPolicy>(),
-        };
-        let _ = set_wca(hwnd, &mut data);
+        }
+        false
     }
 }
-
 pub(crate) fn caption_point_for(hwnd: HWND) -> (i32, i32) {
     let mut r = RECT::default();
     // SAFETY: live window handle.
@@ -157,7 +170,9 @@ pub(crate) struct CaptionBar {
     dark: bool,
     active: bool,
     transparent: bool,
+    glass_requested: bool,
     backdrop_glass: bool,
+    backdrop_status: &'static str,
     win10_acrylic_applied: bool,
     reduced_motion: bool,
     high_contrast: bool,
@@ -174,7 +189,9 @@ impl Default for CaptionBar {
             dark: true,
             active: true,
             transparent: true,
+            glass_requested: false,
             backdrop_glass: false,
+            backdrop_status: "off",
             win10_acrylic_applied: false,
             reduced_motion: false,
             high_contrast: false,
@@ -242,28 +259,7 @@ impl CaptionBar {
         let hwnd = self.hwnd();
         let dark = BOOL::from(self.dark && !self.high_contrast);
         let rounded: u32 = 2; // DWMWCP_ROUND
-        let margin = if self.backdrop_glass {
-            MARGINS {
-                cxLeftWidth: -1,
-                cxRightWidth: -1,
-                cyTopHeight: -1,
-                cyBottomHeight: -1,
-            }
-        } else {
-            MARGINS {
-                cxLeftWidth: 0,
-                cxRightWidth: 0,
-                cyTopHeight: 1,
-                cyBottomHeight: 0,
-            }
-        };
-        // DWMWA_COLOR_NONE (0xFFFFFFFE) lets the native caption bar and
-        // Minimize/Maximize/Close buttons render directly over the Acrylic backdrop.
-        let bg = COLORREF(if self.backdrop_glass {
-            0xFFFF_FFFE
-        } else {
-            self.background()
-        });
+        let want_glass = self.glass_requested && self.transparent && !self.high_contrast;
         let fg = COLORREF(if self.high_contrast {
             // SAFETY: read-only system color lookup.
             unsafe { GetSysColor(COLOR_WINDOWTEXT) }
@@ -280,7 +276,7 @@ impl CaptionBar {
         } else {
             0xFFFF_FFFE
         });
-        let backdrop: u32 = if self.backdrop_glass {
+        let backdrop: u32 = if want_glass {
             3 // DWMSBT_TRANSIENTWINDOW (Desktop Acrylic blur behind window)
         } else if self.transparent && !self.high_contrast {
             2 // DWMSBT_MAINWINDOW
@@ -289,7 +285,6 @@ impl CaptionBar {
         };
         // SAFETY: standard DWM attributes with matching stack sizes on live window.
         let hr = unsafe {
-            let _ = DwmExtendFrameIntoClientArea(hwnd, &margin);
             let _ = DwmSetWindowAttribute(
                 hwnd,
                 DWMWINDOWATTRIBUTE(20),
@@ -301,12 +296,6 @@ impl CaptionBar {
                 DWMWINDOWATTRIBUTE(33),
                 (&rounded as *const u32).cast(),
                 size_of::<u32>() as u32,
-            );
-            let _ = DwmSetWindowAttribute(
-                hwnd,
-                DWMWINDOWATTRIBUTE(35),
-                (&bg as *const COLORREF).cast(),
-                size_of::<COLORREF>() as u32,
             );
             let _ = DwmSetWindowAttribute(
                 hwnd,
@@ -327,20 +316,75 @@ impl CaptionBar {
                 size_of::<u32>() as u32,
             )
         };
-        if self.backdrop_glass && hr.is_err() {
-            apply_win10_acrylic_fallback(hwnd, true, self.dark);
-            self.win10_acrylic_applied = true;
-        } else if !self.backdrop_glass && self.win10_acrylic_applied {
-            apply_win10_acrylic_fallback(hwnd, false, self.dark);
-            self.win10_acrylic_applied = false;
+        let win11_acrylic = want_glass && hr.is_ok();
+        let mut active_glass = win11_acrylic;
+        if win11_acrylic {
+            if self.win10_acrylic_applied {
+                let _ = apply_win10_acrylic_fallback(hwnd, false, self.dark);
+                self.win10_acrylic_applied = false;
+            }
+            self.backdrop_status = "win11_acrylic";
+        } else if want_glass {
+            // Windows 10 / 11 21H2 fallback without sheet-of-glass conflict.
+            if apply_win10_acrylic_fallback(hwnd, true, self.dark) {
+                self.win10_acrylic_applied = true;
+                active_glass = true;
+                self.backdrop_status = "win10_acrylic";
+            } else {
+                self.win10_acrylic_applied = false;
+                self.backdrop_status = "unsupported";
+            }
+        } else {
+            if self.win10_acrylic_applied {
+                let _ = apply_win10_acrylic_fallback(hwnd, false, self.dark);
+                self.win10_acrylic_applied = false;
+            }
+            self.backdrop_status = if self.glass_requested {
+                "disabled_by_system"
+            } else {
+                "off"
+            };
+        }
+        self.backdrop_glass = active_glass;
+        // Extend full sheet-of-glass and clear caption color ONLY on Win11 native Acrylic
+        // so Win10 never hits the black-client/sheet-of-glass conflict.
+        let margin = if win11_acrylic {
+            MARGINS {
+                cxLeftWidth: -1,
+                cxRightWidth: -1,
+                cyTopHeight: -1,
+                cyBottomHeight: -1,
+            }
+        } else {
+            MARGINS {
+                cxLeftWidth: 0,
+                cxRightWidth: 0,
+                cyTopHeight: 1,
+                cyBottomHeight: 0,
+            }
+        };
+        let bg = COLORREF(if win11_acrylic {
+            0xFFFF_FFFE
+        } else {
+            self.background()
+        });
+        // SAFETY: updates DWM frame margins and caption color on live window.
+        unsafe {
+            let _ = DwmExtendFrameIntoClientArea(hwnd, &margin);
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWINDOWATTRIBUTE(35),
+                (&bg as *const COLORREF).cast(),
+                size_of::<COLORREF>() as u32,
+            );
         }
         let code = match hr {
             Result::Ok(()) => 0u32,
             Err(e) => e.code().0 as u32,
         };
         self.diagnostic = format!(
-            "Native DWM caption; round requested; glass={}; backdrop HRESULT={code}",
-            self.backdrop_glass
+            "Native DWM caption; round requested; glass={} ({}); backdrop HRESULT={code}",
+            self.backdrop_glass, self.backdrop_status
         );
         self.changed = true;
         // SAFETY: live window handle.
@@ -403,12 +447,12 @@ impl CaptionBar {
         let dark = matches!(setting, "dark" | "glass") || (setting == "system" && light == 0);
         let hc = (contrast.dwFlags & HCF_HIGHCONTRASTON).0 != 0;
         let glass = transparent != 0 && !hc;
-        let backdrop_glass = matches!(setting, "glass" | "glass-light") && glass;
+        let glass_requested = matches!(setting, "glass" | "glass-light");
         let motion = !animation.as_bool();
         if self.setting == setting
             && self.dark == dark
             && self.transparent == glass
-            && self.backdrop_glass == backdrop_glass
+            && self.glass_requested == glass_requested
             && self.reduced_motion == motion
             && self.high_contrast == hc
         {
@@ -417,7 +461,7 @@ impl CaptionBar {
         self.setting = setting.to_owned();
         self.dark = dark;
         self.transparent = glass;
-        self.backdrop_glass = backdrop_glass;
+        self.glass_requested = glass_requested;
         self.reduced_motion = motion;
         self.high_contrast = hc;
         self.apply_attributes();
@@ -471,6 +515,7 @@ impl CaptionBar {
         json!({
             "transparency": self.transparent,
             "glass": self.backdrop_glass,
+            "backdrop_status": self.backdrop_status,
             "reduced_motion": self.reduced_motion,
             "active": self.active,
             "dark": self.dark,
