@@ -39,6 +39,8 @@ mod models;
 #[cfg(feature = "sqlite")]
 mod monthly;
 pub mod mouse;
+#[cfg(all(windows, feature = "native-windows"))]
+mod music_native;
 mod native_files;
 mod ndis_data;
 #[cfg(all(windows, feature = "native-windows"))]

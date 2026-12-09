@@ -6,6 +6,8 @@
 #include <future>
 #include <fstream>
 #include <iostream>
+#include <atomic>
+#include <thread>
 using namespace pulsetrace;
 namespace {
 int checks{};void check(bool ok,const char *m){++checks;if(!ok)throw std::runtime_error(m);}
@@ -116,6 +118,11 @@ void test_insights(const std::filesystem::path &root) {
 }
 }
 int main(){try{
+ {MusicMonitor monitor;const Json config={{"music_enabled",true},{"music_qq",false},{"music_netease",true},{"music_threshold_seconds",45}};monitor.configure(config,false);
+  check(monitor.status()==Json{{"active",false},{"error",""},{"sessions",Json::array()},{"source","Windows SMTC"}},"paused native monitor status contract");
+  std::atomic<bool> concurrent_ok{true};std::vector<std::thread> callers;
+  for(int role=0;role<4;++role)callers.emplace_back([&,role]{try{for(int i=0;i<100;++i){if(role==0){monitor.configure(config,false);monitor.invalidate();monitor.clear();monitor.persisted_before(0);}else if(monitor.status()["active"]!=false||!monitor.rows().empty())concurrent_ok=false;}}catch(...){concurrent_ok=false;}});
+  for(auto &caller:callers)caller.join();check(concurrent_ok,"concurrent music adapter lifecycle and queries");monitor.stop();monitor.stop();}
  check(music_player("QQMusic.exe")=="qq"&&music_player("cloudmusic.exe")=="netease","source identities");check(music_player("notqqmusic.exe").empty(),"unrelated players excluded");
  MusicObservation song{"one","qq","Track","Artist","Album",1,0,120000,true};
  auto other=song;other.album="Live";check(music_identity(song)!=music_identity(other),"same name different album");other=song;other.duration_ms++;check(music_identity(song)!=music_identity(other),"different duration version");other=song;other.title="  TRACK  ";check(music_identity(song)==music_identity(other),"normalized title");other=song;other.artist="";auto missing=other;missing.session="another";check(music_identity(other)!=music_identity(missing),"ambiguous metadata never merged across sessions");

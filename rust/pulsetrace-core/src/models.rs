@@ -455,6 +455,8 @@ impl Music {
 }
 
 pub enum Model {
+    #[cfg(all(windows, feature = "native-windows"))]
+    MusicNative(Box<crate::music_native::Capture>),
     #[cfg(all(windows, feature = "sqlite"))]
     Traffic(Box<crate::rankings_native::Capture>),
     #[cfg(all(windows, feature = "native-windows"))]
@@ -486,6 +488,10 @@ pub enum Model {
 impl Model {
     pub fn new(kind: u32) -> Option<Self> {
         match kind {
+            #[cfg(all(windows, feature = "native-windows"))]
+            22 => Some(Self::MusicNative(Box::new(
+                crate::music_native::Capture::new(),
+            ))),
             #[cfg(all(windows, feature = "sqlite"))]
             21 => Some(Self::Traffic(Box::new(
                 crate::rankings_native::Capture::new(),
@@ -524,6 +530,8 @@ impl Model {
     }
     pub fn call(&mut self, operation: &str, p: &Value) -> Answer {
         match self {
+            #[cfg(all(windows, feature = "native-windows"))]
+            Self::MusicNative(v) => v.call(operation, p),
             #[cfg(all(windows, feature = "sqlite"))]
             Self::Traffic(v) => v.call(operation, p),
             #[cfg(all(windows, feature = "native-windows"))]
@@ -562,6 +570,8 @@ impl Model {
     }
     pub fn duplicate(&self) -> Option<Self> {
         Some(match self {
+            #[cfg(all(windows, feature = "native-windows"))]
+            Self::MusicNative(_) => return None,
             #[cfg(all(windows, feature = "sqlite"))]
             Self::Traffic(_) => return None,
             #[cfg(all(windows, feature = "native-windows"))]

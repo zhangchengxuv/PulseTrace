@@ -599,8 +599,14 @@ unsafe extern "C" fn pt_model_call(
         if let Some(crate::models::Model::Traffic(capture)) = unsafe { model.as_ref() } {
             return capture.call(operation, &request["params"]);
         }
+        #[cfg(all(windows, feature = "native-windows"))]
+        // SAFETY: MusicNative has a fixed variant and an internally synchronized
+        // shared API. Its adapter retains the handle across concurrent calls.
+        if let Some(crate::models::Model::MusicNative(capture)) = unsafe { model.as_ref() } {
+            return capture.call(operation, &request["params"]);
+        }
         // SAFETY: all other models retain the adapter's exclusive-call contract.
-        // This short borrow is never used for the shared Traffic variant above.
+        // This short borrow is never used for the shared variants above.
         let model = unsafe { model.as_mut() }.ok_or("Rust model unavailable")?;
         model.call(operation, &request["params"])
     })();
