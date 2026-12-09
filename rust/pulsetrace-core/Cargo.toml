@@ -9,6 +9,16 @@ publish = false
 crate-type = ["rlib", "staticlib"]
 
 [[bin]]
+name = "PulseTrace"
+path = "src/bin/pulsetrace.rs"
+required-features = ["sqlite"]
+
+[[bin]]
+name = "PulseTraceMaintenance"
+path = "src/bin/maintenance.rs"
+required-features = ["sqlite"]
+
+[[bin]]
 name = "PulseTraceCollector"
 path = "src/bin/collector.rs"
 required-features = ["native-windows"]
@@ -49,6 +59,7 @@ windows = { version = "=0.62.2", optional = true, features = [
     "Win32_Graphics_Dwm", "Win32_UI_HiDpi", "Win32_System_Registry",
     "Win32_System_TaskScheduler", "Win32_System_Variant", "Win32_System_Ole",
     "Win32_System_RestartManager", "Win32_Storage_Xps", "Win32_UI_Controls",
+    "Win32_UI_Shell_Common", "Win32_Globalization", "Win32_System_WindowsProgramming",
 ] }
 
 [features]

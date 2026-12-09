@@ -34,14 +34,22 @@ mod core_view;
 mod core_worker;
 #[cfg(feature = "sqlite")]
 mod database;
+#[cfg(all(windows, feature = "sqlite"))]
+pub mod desktop_app;
+#[cfg(all(windows, feature = "native-windows"))]
+mod desktop_campus;
 #[cfg(all(windows, feature = "native-windows"))]
 mod desktop_caption;
+#[cfg(all(windows, feature = "native-windows"))]
+mod desktop_i18n;
 #[cfg(all(windows, feature = "sqlite"))]
 mod desktop_maintenance;
 #[cfg(all(windows, feature = "native-windows"))]
 mod desktop_security;
 #[cfg(all(windows, feature = "native-windows"))]
 mod desktop_startup;
+#[cfg(all(windows, feature = "native-windows"))]
+mod desktop_webview;
 mod ffi;
 #[cfg(all(windows, feature = "native-windows"))]
 mod icons_native;
@@ -87,3 +95,5 @@ mod update_service;
 mod update_transport;
 #[cfg(all(windows, feature = "native-windows"))]
 mod usage_native;
+#[cfg(all(windows, feature = "native-windows"))]
+mod webview2_abi;

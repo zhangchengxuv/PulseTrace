@@ -48,9 +48,16 @@ set(_rust_outputs "${_rust_library}")
 set(_rust_collector_commands)
 if(WIN32 AND PULSETRACE_BUILD_DESKTOP)
   set(_rust_collector "${_rust_dir}/${PULSETRACE_RUST_TARGET}/${_rust_profile}/PulseTraceCollector.exe")
-  list(APPEND _rust_outputs "${_rust_collector}" "${CMAKE_BINARY_DIR}/PulseTraceCollector.exe")
-  list(APPEND _rust_collector_commands COMMAND ${CMAKE_COMMAND} -E copy_if_different
-    "${_rust_collector}" "${CMAKE_BINARY_DIR}/PulseTraceCollector.exe")
+  set(_rust_maintenance "${_rust_dir}/${PULSETRACE_RUST_TARGET}/${_rust_profile}/PulseTraceMaintenance.exe")
+  set(_rust_desktop "${_rust_dir}/${PULSETRACE_RUST_TARGET}/${_rust_profile}/PulseTrace.exe")
+  list(APPEND _rust_outputs
+    "${_rust_collector}" "${CMAKE_BINARY_DIR}/PulseTraceCollector.exe"
+    "${_rust_maintenance}" "${CMAKE_BINARY_DIR}/PulseTraceMaintenance.exe"
+    "${_rust_desktop}" "${CMAKE_BINARY_DIR}/PulseTrace.exe")
+  list(APPEND _rust_collector_commands
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_rust_collector}" "${CMAKE_BINARY_DIR}/PulseTraceCollector.exe"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_rust_maintenance}" "${CMAKE_BINARY_DIR}/PulseTraceMaintenance.exe"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_rust_desktop}" "${CMAKE_BINARY_DIR}/PulseTrace.exe")
 endif()
 file(GLOB_RECURSE _rust_sources CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/rust/*.rs" "${CMAKE_SOURCE_DIR}/rust/*.sql")
 add_custom_command(OUTPUT ${_rust_outputs}

@@ -1,5 +1,13 @@
 # PulseTrace 开发状态
 
+## 纯 Rust 主入口与全部桌面宿主迁移完成（2026-12-09）
+
+- 完成剩余桌面宿主迁入 Rust：新增 [webview2_abi.rs](file:///d:/05_Codex/PulseTrace/rust/pulsetrace-core/src/webview2_abi.rs)（基于固定 `WebView2.h` 精确 IID 与 vtable）、[desktop_i18n.rs](file:///d:/05_Codex/PulseTrace/rust/pulsetrace-core/src/desktop_i18n.rs)、[desktop_webview.rs](file:///d:/05_Codex/PulseTrace/rust/pulsetrace-core/src/desktop_webview.rs)、[desktop_campus.rs](file:///d:/05_Codex/PulseTrace/rust/pulsetrace-core/src/desktop_campus.rs)、[desktop_app.rs](file:///d:/05_Codex/PulseTrace/rust/pulsetrace-core/src/desktop_app.rs)，以及纯 Rust 二进制入口 `src/bin/pulsetrace.rs`（`#![windows_subsystem = "windows"]`）与 `src/bin/maintenance.rs`。
+- `build.rs` 直接读取 `cmake/version.cmake` 作为单一版本源，编译并嵌入 `PulseTrace.rc`（图标资源 101、PerMonitorV2 清单与版本信息），并在 `windows-gnullvm` 上为 `PulseTrace`、`PulseTraceMaintenance`、`PulseTraceCollector` 全部启用 `-static` 静态运行时链接。
+- `cmake/rust.cmake` 与 `CMakeLists.txt` 已切换为由 Cargo 直接产出三个产品可执行文件（`PulseTrace.exe`、`PulseTraceMaintenance.exe`、`PulseTraceCollector.exe`），主程序及维护／采集组件均不再编译或链接 C++ 入口。
+- `cargo fmt`、`cargo clippy --all-targets --all-features -- -D warnings` 零告警通过；Release 构建并验证 `rust_collector_standalone_runtime`、`windows_startup_registry_and_task_definition`、`early_startup_fallback_log`（3／3），实机验证纯 Rust `PulseTrace.exe --core-seconds 2`（DPI 120、图标资源 101 加载、核心启停与刷盘退出码 0）及 `PulseTraceMaintenance.exe --runtime-check`（退出码 0）。
+- 完整交互桌面托盘恢复与发版封包／安装生命周期验收待正式发版前在可访问任务栏的交互会话中执行；本次未创建 Tag、Release 或公开安装包。
+
 ## 前端视觉去 AI 化与侧栏功能层级整理（2026-12-09）
 
 - 替换原有高饱和深海蓝／紫罗兰配色、16px 大圆角与胶囊按钮，改为克制的原生 Windows 中性石墨／浅纸面色板（深色 `#111214`/`#16181b`/`#1c1e22`，浅色 `#f6f7f8`/`#eff0f2`/`#ffffff`，辅以低噪蓝／青绿双色数据序列与 6–8px 利落圆角），同步调整 Rust `desktop_caption.rs` 原生标题栏色值与启动页背景。
