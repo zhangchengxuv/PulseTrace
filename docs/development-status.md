@@ -1,5 +1,11 @@
 # InputFlux（原 PulseTrace）开发状态
 
+## InputFlux v1.1.0 发版准备与双源发布（2026-12-10）
+
+- 将单一版本源 `cmake/version.cmake` 升至 `1.1.0`，新增中英双语发布说明 `docs/releases/v1.1.0.md`，同步更新 `README.md` 与 `README_EN.md` 的版本链接与发版摘要。
+- 完整重建 Portable LLVM x64 Release（`InputFlux.exe`、`InputFluxMaintenance.exe`、`InputFluxCollector.exe` 与 `desktop_assets`，PE 版本号 `1.1.0`），通过 `generate-locales.cjs`、README 301 项校验、`cargo fmt`、`cargo clippy --all-targets --all-features -- -D warnings`、7 项核心／前端／双语／自启 CTest 及纯净 PATH 便携版冒烟启动。
+- 生成 `InputFlux-v1.1.0-x64.zip`、`InputFlux-Setup-v1.1.0-x64.exe`、旧版自动更新兼容副本 `PulseTrace-Setup-v1.1.0-x64.exe` 及对应 `.sha256` 与 `SHA256SUMS.txt`，创建并推送 Tag `v1.1.0` 发布至 GitHub 与 Gitee。
+
 ## 总览页去 AI 化、校园网关闭彻底隐藏与更新说明 Markdown 精简渲染（2026-12-10）
 
 - **总览页与材质优化**（`style.css`、`immersive.css`、`product.css`、`activity-history.css`、`dashboard.js`、`range-controls.js`）：

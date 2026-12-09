@@ -43,7 +43,10 @@ try {
  $targets=@(@{Name='github';Remote='PulseTrace';URL='https://github.com/zhangchengxuv/PulseTrace.git';API='https://api.github.com/repos/zhangchengxuv/PulseTrace'},@{Name='gitee';Remote='PulseTrace_gitee';URL='https://gitee.com/zhangchenxuv/pulse-trace.git';API='https://gitee.com/api/v5/repos/zhangchenxuv/pulse-trace'})
  $targets=@($targets | Where-Object {$_.Name -in $Sources})
  foreach($t in $targets){$actual=(git remote get-url $t.Remote).Trim();if($LASTEXITCODE -ne 0 -or $actual -ne $t.URL){throw "Remote differs from the reviewed repository: $($t.Remote)"}}
- $names=@("InputFlux-v$($v.version)-x64.zip","InputFlux-v$($v.version)-x64.zip.sha256","InputFlux-Setup-v$($v.version)-x64.exe","InputFlux-Setup-v$($v.version)-x64.exe.sha256","SHA256SUMS.txt")
+ $names=@("InputFlux-v$($v.version)-x64.zip","InputFlux-v$($v.version)-x64.zip.sha256","InputFlux-Setup-v$($v.version)-x64.exe","InputFlux-Setup-v$($v.version)-x64.exe.sha256")
+ $legacySetup="PulseTrace-Setup-v$($v.version)-x64.exe"
+ if(Test-Path -LiteralPath (Join-Path $releaseRoot $legacySetup)){$names+=@($legacySetup,"$legacySetup.sha256")}
+ $names+='SHA256SUMS.txt'
  $assets=foreach($n in $names){$file=Join-Path $releaseRoot $n;if(-not(Test-Path -LiteralPath $file)){throw "Missing package: $n"};@{Name=$n;Path=$file;Size=(Get-Item -LiteralPath $file).Length;Sha256=(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower()}}
  foreach($a in $assets | Where-Object {$_.Name -notlike '*.sha256' -and $_.Name -ne 'SHA256SUMS.txt'}){$line=(Get-Content -LiteralPath ($a.Path+'.sha256') -Raw).Trim();if($line -ne ($a.Sha256+'  '+$a.Name)){throw "Checksum sidecar mismatch: $($a.Name)"}}
  $plan=@{Version=$v.version;Commit=$commit;Tree=$tree;Dirty=$dirty;DryRun=(-not $Publish);Targets=$targets;Assets=@($assets | ForEach-Object {@{Name=$_.Name;Size=$_.Size;Sha256=$_.Sha256}})}
@@ -72,7 +75,7 @@ try {
     $releases=Invoke-RestMethod ($t.API+'/releases?per_page=100') -Headers $headers
     $release=$releases | Where-Object {$_.tag_name -eq $tag} | Select-Object -First 1
     if($release -and -not $release.draft){throw 'Published release is immutable; use a new version'}
-    if(-not $release){$payload=@{tag_name=$tag;target_commitish=$commit;name="PulseTrace $tag";body=$notes;draft=$true;prerelease=($v.version -match '-')} | ConvertTo-Json;$release=Invoke-RestMethod -Method Post ($t.API+'/releases') -Headers $headers -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($payload))}
+    if(-not $release){$payload=@{tag_name=$tag;target_commitish=$commit;name="InputFlux $tag";body=$notes;draft=$true;prerelease=($v.version -match '-')} | ConvertTo-Json;$release=Invoke-RestMethod -Method Post ($t.API+'/releases') -Headers $headers -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($payload))}
     foreach($a in $assets){
      $existing=$release.assets | Where-Object {$_.name -eq $a.Name} | Select-Object -First 1
      if($existing){if($existing.digest -ne ('sha256:'+$a.Sha256)){throw 'Existing draft attachment differs'}}else{
@@ -83,14 +86,14 @@ try {
      if($existing.size -ne $a.Size -or $existing.digest -ne ('sha256:'+$a.Sha256)){throw 'GitHub attachment verification failed'}
      $receipt.Assets+=@{Name=$a.Name;Sha256=$a.Sha256;Size=$a.Size}
     }
-    $payload=@{draft=$false;prerelease=($v.version -match '-');make_latest='false'} | ConvertTo-Json
+    $payload=@{draft=$false;prerelease=($v.version -match '-');make_latest=$(if($v.version -match '-'){'false'}else{'true'})} | ConvertTo-Json
     $final=Invoke-RestMethod -Method Patch ($t.API+'/releases/'+$release.id) -Headers $headers -ContentType 'application/json' -Body $payload
     $receipt.URL=$final.html_url
    }else{
     $giteeHeaders=@{Authorization=('token '+$gt);'User-Agent'='PulseTrace-publisher'}
     $releases=Invoke-RestMethod ($t.API+'/releases?per_page=100') -Headers $giteeHeaders
     if($releases | Where-Object {$_.tag_name -eq $tag}){throw 'Existing Gitee release must be reviewed manually; assets are never overwritten'}
-    $release=Invoke-RestMethod -Method Post ($t.API+'/releases') -Headers $giteeHeaders -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes((@{tag_name=$tag;target_commitish=$commit;name="PulseTrace $tag";body=$notes;prerelease='true'}|ConvertTo-Json)))
+    $release=Invoke-RestMethod -Method Post ($t.API+'/releases') -Headers $giteeHeaders -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes((@{tag_name=$tag;target_commitish=$commit;name="InputFlux $tag";body=$notes;prerelease='true'}|ConvertTo-Json)))
     foreach($a in $assets){
      $client=[Net.Http.HttpClient]::new();$client.Timeout=[TimeSpan]::FromMinutes(5)
      $client.DefaultRequestHeaders.Authorization=[Net.Http.Headers.AuthenticationHeaderValue]::new('token',$gt)

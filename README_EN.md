@@ -60,14 +60,14 @@ Program files listed by the installer used in that measurement total **11.07 MiB
 
 ## Download and Install
 
-[GitHub v1.0.3](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v1.0.3) · [Gitee v1.0.3](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v1.0.3)
+[GitHub v1.1.0](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v1.1.0) · [Gitee v1.1.0](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v1.1.0)
 
 Windows 10/11 x64 with Microsoft Edge WebView2 Evergreen Runtime is required.
 
 - **Installer**: run `InputFlux-Setup-*.exe`; data lives in the installation's `data` folder and is retained by default on uninstall (upgrades automatically migrate legacy PulseTrace data, service, and startup entries).
 - **Portable**: extract the complete ZIP, retain Web assets, DLLs and helper, then run `InputFlux.exe`.
 
-**v1.0.3** fixes silent background exits during campus portal sync, improves Windows 10 frosted backdrop fallback, and adds live backdrop status hints in Settings. Upgrades keep SQLite schema 9. [v1.0.3 release notes](docs/releases/v1.0.3.md) · [v1.0.2 release notes](docs/releases/v1.0.2.md) · [User guide](docs/desktop-guide.md) · [Build from source](docs/build.md)
+**v1.1.0** rebrands to InputFlux with a new icon and seamless PulseTrace migration, streamlines the Dashboard metric strip, hides disabled Campus Portal cards, and adds safe Markdown release-note rendering. Upgrades keep SQLite schema 9. [v1.1.0 release notes](docs/releases/v1.1.0.md) · [v1.0.3 release notes](docs/releases/v1.0.3.md) · [User guide](docs/desktop-guide.md) · [Build from source](docs/build.md)
 
 ## Stack
 

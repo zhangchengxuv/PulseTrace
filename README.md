@@ -60,14 +60,14 @@
 
 ## 下载安装
 
-[GitHub v1.0.3](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v1.0.3) · [Gitee v1.0.3](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v1.0.3)
+[GitHub v1.1.0](https://github.com/zhangchengxuv/PulseTrace/releases/tag/v1.1.0) · [Gitee v1.1.0](https://gitee.com/zhangchenxuv/pulse-trace/releases/tag/v1.1.0)
 
 Windows 10/11 x64，需要 Microsoft Edge WebView2 Evergreen Runtime。
 
 - **安装版**：运行 `InputFlux-Setup-*.exe`；数据在安装目录的 `data`，卸载默认保留（升级自动兼容并迁移旧版 PulseTrace 数据、服务与自启项）。
 - **便携版**：完整解压 ZIP，保留 Web 资源、DLL 和 helper，运行 `InputFlux.exe`。
 
-**v1.0.3** 修复校园网后台定时同步导致的进程静默退出，改进 Windows 10 毛玻璃回退并在设置页显示背景合成状态，沿用 SQLite schema 9。 [v1.0.3 发布说明](docs/releases/v1.0.3.md) · [v1.0.2 发布说明](docs/releases/v1.0.2.md) · [使用说明](docs/desktop-guide.md) · [源码构建](docs/build.md)
+**v1.1.0** 正式更名为 InputFlux 并更换新图标，支持旧版 PulseTrace 平滑迁移，重构总览紧凑指标带、关闭校园网时彻底隐藏卡片，并新增安全 Markdown 更新说明渲染；沿用 SQLite schema 9。 [v1.1.0 发布说明](docs/releases/v1.1.0.md) · [v1.0.3 发布说明](docs/releases/v1.0.3.md) · [使用说明](docs/desktop-guide.md) · [源码构建](docs/build.md)
 
 ## 技术栈
 
