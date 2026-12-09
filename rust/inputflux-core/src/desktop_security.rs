@@ -106,6 +106,10 @@ pub(crate) fn current_user_sid() -> Result<String, String> {
     result
 }
 
+fn has_app_executable(dir: &Path) -> bool {
+    dir.join("InputFlux.exe").exists() || dir.join("PulseTrace.exe").exists()
+}
+
 pub(crate) fn check_install_path(directory: &Path) -> Result<(), String> {
     let path = normalize_abs(directory);
     let root = root_path(&path);
@@ -136,7 +140,7 @@ pub(crate) fn check_install_path(directory: &Path) -> Result<(), String> {
                 .into(),
         );
     }
-    if path.join("PulseTrace.exe").exists() {
+    if has_app_executable(&path) {
         let wide_path = wide(path.as_os_str());
         // SAFETY: valid path; opens directory handle solely to test WRITE_DAC access.
         let handle = unsafe {
@@ -299,8 +303,8 @@ pub(crate) fn set_install_permissions(app: &Path, sid: &str, unlock: bool) -> Re
     }
     let root = fs::canonicalize(normalize_abs(app)).unwrap_or_else(|_| normalize_abs(app));
     let root = strip_verbatim(root);
-    if root == root_path(&root) || !root.join("PulseTrace.exe").exists() {
-        return Err("Permissions can only be set on a PulseTrace installation".into());
+    if root == root_path(&root) || !has_app_executable(&root) {
+        return Err("Permissions can only be set on an InputFlux installation".into());
     }
     let perm = if unlock { "0x1301bf" } else { "GRGX" };
     let program_acl = format!("D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;{perm};;;{sid})");
