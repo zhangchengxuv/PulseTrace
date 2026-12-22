@@ -1,5 +1,11 @@
 # InputFlux（原 PulseTrace）开发状态
 
+## InputFlux v1.1.4 纯 Cargo 发版与双源发布（2026-12-22）
+
+- 将单一版本源 `rust/inputflux-core/Cargo.toml`（及 `Cargo.lock`、`InputFlux.manifest`）升至 `1.1.4`，新增双语发布说明 `docs/releases/v1.1.4.md`，同步更新 `README.md` 与 `README_EN.md`。
+- 通过纯 Cargo 流水线 `tools/build.ps1 -Toolchain PortableLLVM -Configuration Release` 完整构建 `InputFlux.exe`、`InputFluxMaintenance.exe`、`InputFluxCollector.exe`（PE 版本 `1.1.4`），通过 `cargo fmt`、`cargo clippy --all-targets --all-features -- -D warnings`、24 项 Rust 单元测试、全部 22 项 Node 测试、7 档图标校验与纯净 PATH 便携版启动冒烟检查。
+- 打包生成 `InputFlux-v1.1.4-x64.zip`、`InputFlux-Setup-v1.1.4-x64.exe`、旧版自动更新兼容副本 `PulseTrace-Setup-v1.1.4-x64.exe` 及 `.sha256` 与 `SHA256SUMS.txt`，创建并推送 Tag `v1.1.4` 发布至 GitHub 与 Gitee。
+
 ## 彻底移除遗留 C++、FFI 与 CMake 外壳，切换纯 Cargo 工程（2026-12-22）
 
 - **资源与版本源迁入 Rust**：将 Windows 资源文件迁至 `rust/inputflux-core/resources/`（`InputFlux.rc`、`InputFlux.manifest`、`resource.h`），并将 `rust/inputflux-core/Cargo.toml`（同步更新 `Cargo.lock`）的 `version = "1.1.3"` 确立为唯一版本源；`build.rs` 直接读取 `CARGO_PKG_VERSION` 并移除 `staticlib` 产物类型。
