@@ -4,7 +4,6 @@ use crate::{
     capture_gate::Window,
     collector_security::{Identity, process_identity},
     models::Answer,
-    ndis_native::clock,
     process_data::{self, Data, Event, Pending},
     rankings::Accumulator,
 };
@@ -251,7 +250,8 @@ impl Capture {
             policy: None,
         }
     }
-    pub fn gate_target(&self) -> *const c_void {
+    #[cfg(test)]
+    pub(crate) fn gate_target(&self) -> *const c_void {
         Arc::as_ptr(&self.shared).cast()
     }
     pub(crate) fn for_identity(identity: Identity, window: Arc<Window>) -> Self {
@@ -532,14 +532,14 @@ impl Drop for Capture {
         self.stop();
     }
 }
-pub unsafe fn gate(target: *const c_void, enabled: bool) {
-    // SAFETY: the adapter obtained this separate Arc allocation before starting
-    // its worker and retains the capture until all callers/consumer have stopped.
+#[cfg(test)]
+pub(crate) unsafe fn gate(target: *const c_void, enabled: bool) {
+    // SAFETY: test-only mirror of capture window gate using a live Shared Arc.
     let Some(shared) = (unsafe { (target as *const Shared).as_ref() }) else {
         return;
     };
     if enabled && shared.window.load(1) != 1 {
-        shared.window.store(0, clock());
+        shared.window.store(0, crate::ndis_native::clock());
     }
     shared.window.store(1, i64::from(enabled));
 }
@@ -547,6 +547,7 @@ pub unsafe fn gate(target: *const c_void, enabled: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ndis_native::clock;
     #[test]
     fn manifest_bounds_and_native_fields() {
         let base = offset_of!(TRACE_EVENT_INFO, EventPropertyInfoArray);

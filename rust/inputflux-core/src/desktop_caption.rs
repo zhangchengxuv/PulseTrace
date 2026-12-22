@@ -493,14 +493,6 @@ impl CaptionBar {
         None
     }
 
-    pub(crate) fn caption_point(&self) -> (i32, i32) {
-        caption_point_for(self.hwnd())
-    }
-
-    pub(crate) fn maximize_point(&self) -> (i32, i32) {
-        maximize_point_for(self.hwnd())
-    }
-
     pub(crate) fn consume_changed(&mut self) -> bool {
         let v = self.changed;
         self.changed = false;

@@ -351,12 +351,6 @@ impl Ndis {
         }
         self.local.set_window(window);
     }
-    pub fn set_gate(&mut self, callback: ndis_native::GateCallback, context: usize) {
-        // Compatibility for old test/host callback users, which cannot mirror a
-        // native callback into a separate process. Production supplies Window.
-        self.remote = None;
-        self.local.set_gate(callback, context);
-    }
     pub fn call(&mut self, op: &str, p: &Value) -> crate::models::Answer {
         let Some(remote) = &mut self.remote else {
             return self.local.call(op, p);
@@ -394,9 +388,6 @@ pub(crate) struct Process {
     remote: Option<Remote>,
 }
 impl Process {
-    pub fn new() -> Self {
-        Self::with_window(Arc::new(Window::default()))
-    }
     pub(crate) fn with_window(window: Arc<Window>) -> Self {
         let local = process_native::Capture::with_window(window);
         let mut remote = Remote::new(Kind::Process);
@@ -404,9 +395,6 @@ impl Process {
             remote.window = Some(local.window());
         }
         Self { local, remote }
-    }
-    pub fn gate_target(&self) -> *const std::ffi::c_void {
-        self.local.gate_target()
     }
     pub fn call(&mut self, op: &str, p: &Value) -> crate::models::Answer {
         let Some(remote) = &mut self.remote else {

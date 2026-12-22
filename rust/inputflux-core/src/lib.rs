@@ -50,7 +50,6 @@ mod desktop_security;
 mod desktop_startup;
 #[cfg(all(windows, feature = "native-windows"))]
 mod desktop_webview;
-mod ffi;
 #[cfg(all(windows, feature = "native-windows"))]
 mod icons_native;
 mod input_snapshot;

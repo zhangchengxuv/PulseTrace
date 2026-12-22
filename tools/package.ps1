@@ -1,4 +1,4 @@
-param([string]$BuildDirectory='build\llvm-release')
+param([string]$BuildDirectory='build\rust-release')
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $build=Join-Path $root $BuildDirectory
@@ -24,12 +24,10 @@ try {
  foreach($name in @('music.md','app-usage.md','traffic-rankings.md','network-collector.md','performance-continuation.md','campus-portal.md','cloud-backup.md')){Copy-Item -LiteralPath (Join-Path $root "docs\$name") -Destination (Join-Path $stage 'docs')}
  Copy-Item -LiteralPath (Join-Path $root "docs\releases\v$($version.version).md") -Destination (Join-Path $stage 'docs\release-notes.md')
  Copy-Item -LiteralPath (Join-Path $build 'version.json') -Destination $stage
- Copy-Item -LiteralPath (Join-Path $root 'build/deps/CppWinRT-LICENSE.txt') -Destination (Join-Path $stage 'licenses/CppWinRT-LICENSE.txt')
  $sdk=Join-Path $root 'build\deps\webview2'
  Copy-Item -LiteralPath (Join-Path $sdk 'LICENSE.txt') -Destination (Join-Path $stage 'licenses\WebView2-LICENSE.txt')
  Copy-Item -LiteralPath (Join-Path $sdk 'NOTICE.txt') -Destination (Join-Path $stage 'licenses\WebView2-NOTICE.txt')
  Copy-Item -LiteralPath (Join-Path $root 'build\tools\llvm-mingw-20260616-ucrt-x86_64\LICENSE.TXT') -Destination (Join-Path $stage 'licenses\LLVM-LICENSE.TXT')
- Copy-Item -LiteralPath (Join-Path $root 'build\deps\json-LICENSE.MIT') -Destination (Join-Path $stage 'licenses\json-LICENSE.MIT')
  Copy-Item -LiteralPath (Join-Path $root 'build\tools\innosetup-7.1.0\tools\license.txt') -Destination (Join-Path $stage 'licenses\InnoSetup-LICENSE.txt')
  $files=@(Get-ChildItem -LiteralPath $stage -File -Recurse)
  if($files | Where-Object {$_.Extension -in @('.db','.sqlite3','.log','.etl','.pcap','.pcapng')}){throw 'Runtime data found in staging'}

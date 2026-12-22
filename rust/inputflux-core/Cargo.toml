@@ -1,12 +1,12 @@
 [package]
 name = "inputflux-core"
-version = "0.1.0"
+version = "1.1.3"
 edition = "2024"
 rust-version = "1.93"
 publish = false
 
 [lib]
-crate-type = ["rlib", "staticlib"]
+crate-type = ["rlib"]
 
 [[bin]]
 name = "InputFlux"

@@ -1,4 +1,4 @@
-param([string]$Executable='build/llvm-release/PulseTrace.exe')
+param([string]$Executable='build/rust-release/InputFlux.exe')
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $exe=(Resolve-Path -LiteralPath $Executable).Path

@@ -17,7 +17,7 @@ for(const image of images){const name='docs/screenshots/'+image+'.png',bytes=fs.
 }
 check(read('LICENSE').includes('MIT License')&&read('LICENSE').includes('PulseTrace contributors'),'MIT ownership');
 check(read('tools/package.ps1').includes("Join-Path $root 'LICENSE'"),'portable license inclusion');
-check(read('installer/PulseTrace.iss').includes('Source: "{#StageDir}\\LICENSE"'),'installer license inclusion');
+check(read('installer/InputFlux.iss').includes('Source: "{#StageDir}\\LICENSE"'),'installer license inclusion');
 for(const name of ['MinGW-w64-runtime-LICENSE.txt','MinGW-w64-LICENSE.txt','winpthreads-LICENSE.txt']){check(read('licenses/'+name).length>1000,'complete runtime notice');check(read('tools/package.ps1').includes(name),'runtime notice packaging');}
 check(read('docs/performance.md').includes('0dd4b7157f8cec35f303b118c72584d38f81ed4788f56c7c63cd285d3c89f73d'),'measured binary provenance');
 console.log(checks+' README links, parity, screenshot metadata and license checks passed');

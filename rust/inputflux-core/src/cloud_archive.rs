@@ -1,5 +1,5 @@
 use crate::{
-    cloud_crypto::{self, identity, protect, sha256, wipe},
+    cloud_crypto::{identity, protect, sha256, wipe},
     database::Database,
     models::Answer,
     native_files::publish_file,
@@ -483,39 +483,4 @@ pub fn apply<F: FnMut() -> Result<(), String>>(data: &Path, mut installed: F) ->
     };
     let _ = json_write(&root.join("restore-result.json"), &result);
     Ok(result)
-}
-pub fn binary(op: &str, p: &Value, bytes: &[u8]) -> Result<Vec<u8>, String> {
-    let path = || {
-        p["path"]
-            .as_str()
-            .map(Path::new)
-            .ok_or_else(|| "CLOUD_FILE_SIZE_OR_READ_FAILED".to_owned())
-    };
-    match op {
-        "encrypt" | "decrypt" => cloud_crypto::crypt(
-            bytes,
-            p["password"]
-                .as_str()
-                .ok_or("CLOUD_ENCRYPTION_PASSWORD_REQUIRED")?,
-            op == "encrypt",
-        ),
-        "sha256" => Ok(sha256(bytes)?.into_bytes()),
-        "identity" => Ok(identity()?.into_bytes()),
-        "protect" | "unprotect" => protect(bytes, op == "protect"),
-        "pack" => pack(
-            path()?,
-            p["version"].as_str().ok_or("CLOUD_ARCHIVE_FORMAT")?,
-        ),
-        "unpack" => serde_json::to_vec(&unpack(bytes, path()?)?).map_err(err),
-        "safe_file" => Ok(if safe_file(p["name"].as_str().unwrap_or("")) {
-            b"true".to_vec()
-        } else {
-            b"false".to_vec()
-        }),
-        "validate_database" => {
-            validate_database(path()?, p["main"].as_bool().unwrap_or(false))?;
-            Ok(Vec::new())
-        }
-        _ => Err("CLOUD_UNKNOWN_OPERATION".into()),
-    }
 }

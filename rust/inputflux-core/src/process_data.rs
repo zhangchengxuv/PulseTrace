@@ -1,7 +1,5 @@
 //! Synthetic and native process-traffic event aggregation. PID attribution is
 //! resolved later, outside the event callback, using verified process lifetimes.
-use crate::models::Answer;
-use serde_json::{Value, json};
 use std::collections::BTreeMap;
 pub const EPOCH: i64 = 116444736000000000;
 pub type Key = (i64, u32, i32, bool);
@@ -72,34 +70,5 @@ impl Data {
         row.bytes = row.bytes.wrapping_add(u64::from(bytes));
         row.first = row.first.min(e.time as u64);
         row.last = row.last.max(e.time as u64);
-    }
-    pub fn call(&mut self, op: &str, p: &Value) -> Answer {
-        match op {
-            "event" => {
-                let bytes: Vec<u8> =
-                    serde_json::from_value(p["bytes"].clone()).map_err(|e| e.to_string())?;
-                if bytes.len() > 65535 {
-                    return Err("Invalid process event size".into());
-                }
-                self.event(Event {
-                    accepting: p["accepting"].as_bool().unwrap_or(true),
-                    gate: p["gate"].as_bool().unwrap_or(true),
-                    gate_start: p["gate_start"].as_i64().unwrap_or(0),
-                    provider: p["provider"].as_bool().unwrap_or(true),
-                    id: p["id"].as_u64().unwrap_or(10) as u16,
-                    version: p["version"].as_u64().unwrap_or(0) as u8,
-                    time: p["time"].as_i64().unwrap_or(0),
-                    bytes: &bytes,
-                    schema: p["schema"].as_bool().unwrap_or(true),
-                });
-                Ok(Value::Null)
-            }
-            "drain" => {
-                let pending = std::mem::take(&mut self.pending);
-                let rows:Vec<_>=pending.into_iter().map(|((minute,pid,family,upload),v)|json!({"minute":minute,"pid":pid,"family":family,"upload":upload,"bytes":v.bytes,"first":v.first,"last":v.last})).collect();
-                Ok(json!({"rows":rows,"rejected":self.rejected,"overflow":self.overflow}))
-            }
-            _ => Err("Unknown process event operation".into()),
-        }
     }
 }

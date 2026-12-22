@@ -11,7 +11,7 @@ foreach($name in @('immersive-baseline-ui','immersive-scroll-baseline','immersiv
 foreach($matrix in Get-ChildItem -LiteralPath $build -Directory -Filter 'ui-validation-*'){
     $testRoots+=@(Get-ChildItem -LiteralPath $matrix.FullName -Directory | Select-Object -ExpandProperty FullName)
 }
-foreach($configuration in @('llvm-release','llvm-debug')){
+foreach($configuration in @('rust-release','rust-debug','llvm-release','llvm-debug')){
     $tests=Join-Path $build ($configuration+'\data\tests')
     if(Test-Path -LiteralPath $tests){$testRoots+=@(Get-ChildItem -LiteralPath $tests -Directory | Select-Object -ExpandProperty FullName)}
 }
@@ -28,7 +28,7 @@ foreach($testRoot in $testRoots | Select-Object -Unique){
     $bytes=($items | Where-Object {-not $_.PSIsContainer} | Measure-Object Length -Sum).Sum
     $candidates+=[pscustomobject]@{Path=$full;Bytes=[long]$bytes}
 }
-if($Apply -and (Get-Process -Name PulseTrace -ErrorAction SilentlyContinue)){throw 'A PulseTrace process is running; defer profile cleanup until test processes have exited.'}
+if($Apply -and (Get-Process -Name InputFlux,PulseTrace -ErrorAction SilentlyContinue)){throw 'An InputFlux/PulseTrace process is running; defer profile cleanup until test processes have exited.'}
 $removed=@()
 $prefix=if($Apply){'REMOVE '}else{'PLAN '}
 foreach($item in $candidates){

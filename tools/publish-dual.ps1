@@ -1,4 +1,4 @@
-param([string]$BuildDirectory='build\llvm-release',[switch]$Publish,
+param([string]$BuildDirectory='build\rust-release',[switch]$Publish,
  [string]$ReleaseDirectory='build\release',
  [ValidateSet('github','gitee')][string[]]$Sources=@('github','gitee'))
 # No remote mutation, tag creation, credential lookup, or upload occurs without -Publish.

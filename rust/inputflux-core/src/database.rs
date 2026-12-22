@@ -109,13 +109,6 @@ pub struct Database {
     batch: bool,
 }
 impl Database {
-    pub fn snapshot(&self) -> Self {
-        Self {
-            connection: self.connection.clone(),
-            migration: self.migration.clone(),
-            batch: false,
-        }
-    }
     pub fn visit_traffic<F>(&self, mut visitor: F) -> Result<(), String>
     where
         F: FnMut(&str, &Value) -> Result<(), String>,

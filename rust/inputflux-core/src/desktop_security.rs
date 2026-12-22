@@ -329,3 +329,39 @@ pub(crate) fn strip_verbatim(path: PathBuf) -> PathBuf {
     }
     path
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn install_path_accepts_empty_and_existing_app_dirs() {
+        // SAFETY: current process ID query has no prerequisites.
+        let pid = unsafe { GetCurrentProcessId() };
+        let base = std::env::temp_dir().join(format!("inputflux-sec-test-{pid}"));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+
+        let empty = base.join("fresh");
+        assert!(check_install_path(&empty).is_ok());
+
+        let with_inputflux = base.join("existing-new");
+        fs::create_dir_all(&with_inputflux).unwrap();
+        fs::write(with_inputflux.join("InputFlux.exe"), b"stub").unwrap();
+        fs::write(with_inputflux.join("other.dll"), b"stub").unwrap();
+        assert!(check_install_path(&with_inputflux).is_ok());
+
+        let with_legacy = base.join("existing-old");
+        fs::create_dir_all(&with_legacy).unwrap();
+        fs::write(with_legacy.join("PulseTrace.exe"), b"stub").unwrap();
+        fs::write(with_legacy.join("other.dll"), b"stub").unwrap();
+        assert!(check_install_path(&with_legacy).is_ok());
+
+        let unrelated = base.join("unrelated");
+        fs::create_dir_all(&unrelated).unwrap();
+        fs::write(unrelated.join("notes.txt"), b"hello").unwrap();
+        assert!(check_install_path(&unrelated).is_err());
+
+        let _ = fs::remove_dir_all(&base);
+    }
+}

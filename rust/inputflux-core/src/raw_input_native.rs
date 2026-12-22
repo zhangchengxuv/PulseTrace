@@ -680,6 +680,7 @@ impl Host {
         data.mouse_command(1, timeout as u64);
         Ok(Self { data })
     }
+    #[cfg(test)]
     pub(crate) fn metrics(&self) -> Metrics {
         self.data.metrics()
     }

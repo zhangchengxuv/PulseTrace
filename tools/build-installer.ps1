@@ -1,4 +1,4 @@
-param([string]$BuildDirectory='build\llvm-release',[string]$Compiler='build\tools\innosetup-7.1.0\tools\ISCC.exe',[string]$OutputDirectory='build\release',[string]$SetupAppId='')
+param([string]$BuildDirectory='build\rust-release',[string]$Compiler='build\tools\innosetup-7.1.0\tools\ISCC.exe',[string]$OutputDirectory='build\release',[string]$SetupAppId='')
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $build=Join-Path $root $BuildDirectory
@@ -18,7 +18,7 @@ if($SetupAppId){
  $arguments+="/DCollectorId=$($SetupAppId.Trim('{}').Replace('-','').ToLowerInvariant())"
 }
 New-Item -ItemType Directory -Force -Path $output | Out-Null
-& $iscc @arguments (Join-Path $root 'installer\PulseTrace.iss')
+& $iscc @arguments (Join-Path $root 'installer\InputFlux.iss')
 if($LASTEXITCODE -ne 0){throw 'Inno Setup compilation failed'}
 $file=Join-Path $output "InputFlux-Setup-v$($version.version)-x64.exe"
 "$((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower())  $([IO.Path]::GetFileName($file))" | Set-Content -LiteralPath ($file+'.sha256') -Encoding ASCII

@@ -33,17 +33,18 @@ check(PulseDate.hourStart(minute('2026-10-03T15:45:00Z'))===minute('2026-10-03T1
  vm.createContext(context);
  vm.runInContext(fs.readFileSync(require.resolve('../web/desktop/range-controls.js'),'utf8'),context);
  const bar=context.rangeControls().children[1];
- const shortcuts=bar.children[0].children;
- const preset=id=>shortcuts.find(button=>button.attrs['data-range-preset']===id);
- check(bar.children.filter(child=>child.tag==='select').length===2&&shortcuts.length===7,'only granularity and zone selectors plus existing preset shortcuts');
- check(preset('all').attrs['aria-pressed']==='true','all-data selection starts pressed');
- preset('60').attrs.onclick();
- check(calls.length===1&&calls[0].force&&calls[0].to-calls[0].from===60&&preset('60').attrs['aria-pressed']==='true','one hour shortcut applies immediately');
- preset('week').attrs.onclick();
+ const selects=bar.children.filter(child=>child.tag==='select');
+ const [presetSelect,bucketSelect,zoneSelect]=selects;
+ check(selects.length===3&&presetSelect.children.length===8,'preset, granularity and zone selectors');
+ check(presetSelect.value==='all'&&bucketSelect.disabled===true,'all-data selection starts selected');
+ presetSelect.value='60';presetSelect.onchange();
+ check(calls.length===1&&calls[0].force&&calls[0].to-calls[0].from===60&&presetSelect.value==='60','one hour shortcut applies immediately');
+ presetSelect.value='week';presetSelect.onchange();
  check(context.range.from===PulseDate.calendarStart(now,'week','UTC'),'week shortcut retains its civil start');
  bar.children[1].commit(now-40);
- check(calls.length===2&&context.range.from!==now-40&&shortcuts.every(button=>button.attrs['aria-pressed']==='false'),'manual date changes stay in the draft');
+ check(calls.length===3&&context.range.from===now-40&&presetSelect.value==='custom','manual date changes switch to custom and apply immediately');
+ zoneSelect.value='UTC';
  bar.children.at(-1).attrs.onclick();
- check(calls.length===3&&context.range.from===now-40,'query applies manual date range');
+ check(calls.length===4&&context.range.from===now-40,'query reapplies range');
 }
 console.log(n+' calendar/time checks passed');

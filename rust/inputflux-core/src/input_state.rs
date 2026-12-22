@@ -125,18 +125,3 @@ impl State {
         }
     }
 }
-#[repr(C)]
-pub(crate) struct MouseView {
-    pub minutes: *const mouse::Minute,
-    pub capacity: usize,
-    pub lifetime: *const [mouse::Counts; 5],
-    pub diagnostics: *const mouse::Diagnostics,
-    pub latest: i64,
-}
-#[repr(C)]
-pub(crate) struct KeyboardView {
-    pub minutes: *const keyboard::Minute,
-    pub capacity: usize,
-    pub total: u64,
-    pub capacity_events: u64,
-}

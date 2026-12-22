@@ -5,9 +5,8 @@ PulseTrace 自有源码与文档采用根目录 [MIT License](LICENSE)。下列�
 - Microsoft.Web.WebView2 SDK 1.0.4314.35，Microsoft 官方 NuGet 包。发布中只包含 x64 WebView2Loader.dll，遵循 SDK LICENSE/NOTICE 中的再分发条款；系统 Evergreen Runtime 单独提供，不随包附带 Chromium。完整条款见 licenses/WebView2-LICENSE.txt 和 WebView2-NOTICE.txt。
 - SQLite 3.54.1 amalgamation，官方 sqlite.org 发行，公有领域。来源：https://www.sqlite.org/copyright.html 。静态链接；禁用动态扩展加载与 DQS，不包含数据库 CLI。
 - Rust 1.93.1 标准库及其运行库组件静态链接到应用，Rust 编译器和 Cargo 不随产品安装。保留固定工具链原附的标准库版权清单及许可原文：`licenses/rust-1.93.1/COPYRIGHT-library.html` 和 `licenses/rust-1.93.1/licenses/`。Rust 自有代码采用 MIT OR Apache-2.0；各标准库依赖按清单保留原许可。来源：https://github.com/rust-lang/rust/tree/1.93.1 。
-- nlohmann/json 3.12.0，MIT，Copyright Niels Lohmann。完整许可见 licenses/json-LICENSE.MIT。
 - Rust Cargo 依赖按 `Cargo.lock` 固定。serde／serde_json、Microsoft windows-rs 0.62.2 的 Windows／COM 绑定及其辅助依赖、构建用 cc／find-msvc-tools／shlex 的许可原文与来源清单保留在 `licenses/rust-dependencies/`，逐文件 SHA-256 见 `sources.json`；构建依赖本身不随应用运行。Windows 绑定项目来源：https://github.com/microsoft/windows-rs 。
-- LLVM-MinGW 20260616 / Clang 22.1.8、libc++/libunwind 静态运行库，LLVM Apache-2.0 with LLVM exceptions 及 mingw-w64 对应许可。完整 LLVM 许可随包提供；mingw-w64 组件含公有领域、ZPL 等许可，来源 https://github.com/mingw-w64/mingw-w64 。CMake 仅构建工具，不是产品运行依赖。
+- LLVM-MinGW 20260616 / Clang 22.1.8、libunwind 静态运行库，LLVM Apache-2.0 with LLVM exceptions 及 mingw-w64 对应许可。完整 LLVM 许可随包提供；mingw-w64 组件含公有领域、ZPL 等许可，来源 https://github.com/mingw-w64/mingw-w64 。
 
   MinGW-w64 静态运行库的完整版权和再分发声明现随源码与发行包保留在 `licenses/MinGW-w64-runtime-LICENSE.txt`、`licenses/MinGW-w64-LICENSE.txt`、`licenses/winpthreads-LICENSE.txt`；原文来自固定版本工具链，未经改写。
 - Windows UCRT、User32、Kernel32、Shell、Ole、IP Helper 等为系统依赖，不随本应用复制系统 DLL。
@@ -22,6 +21,4 @@ PulseTrace 自有源码与文档采用根目录 [MIT License](LICENSE)。下列�
 
 License scope: the root MIT license applies to PulseTrace-owned material only. Third-party components keep their original licenses. TrafficMonitor was consulted for taskbar integration concepts; no TrafficMonitor code, MFC dependency or binary is redistributed. Its Anti-996 license is not replaced by this project's MIT license.
 
-Mihomo 仅作为用户可选的外部控制 API 来源；不随 PulseTrace 分发其二进制或配置，也未移植其实现代码。API 兼容不代表将该外部项目改为 MIT。
-
-- Microsoft C++/WinRT 2.0.240405.15: MIT, Copyright Microsoft Corporation; generated Windows SDK projections, header-only runtime. License: licenses/CppWinRT-LICENSE.txt in distributed packages. SDK Contracts 10.0.26100.3916 supply build-time metadata only (not redistributed). https://github.com/microsoft/cppwinrt
+Mihomo 仅作为用户可选的外部控制 API 来源；不随 InputFlux 分发其二进制或配置，也未移植其实现代码。API 兼容不代表将该外部项目改为 MIT。

@@ -222,15 +222,6 @@ impl Capture {
             checked_orphans: false,
         }
     }
-    pub fn set_gate(&mut self, callback: GateCallback, context: usize) {
-        // The C++ adapter calls this once, before the first configure/start.
-        if let Some(shared) = Arc::get_mut(&mut self.shared) {
-            shared.gate = Gate {
-                callback: Some(callback),
-                context,
-            };
-        }
-    }
     pub fn set_window(&mut self, window: Option<Arc<crate::capture_gate::Window>>) {
         if let Some(shared) = Arc::get_mut(&mut self.shared) {
             shared.window = window;

@@ -1,7 +1,8 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 class Node{
- constructor(tag,attrs={},children=[]){this.tag=tag;this.dataset={};this.style={};this.children=[];this.events={};this.isConnected=true;this.clientWidth=800;Object.assign(this,attrs);this.checked=!!attrs.checked;for(const [k,v]of Object.entries(attrs))if(k.startsWith('data-'))this.dataset[k.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=v;this.append(...children);}
+ constructor(tag,attrs={},children=[]){this.tag=tag;this.dataset={};this.style={};this.children=[];this.events={};this.isConnected=true;this.clientWidth=800;Object.assign(this,attrs);this.checked=!!attrs.checked;this.classList={add:(...names)=>{const s=new Set((this.class||'').split(' ').filter(Boolean));for(const n of names)s.add(n);this.class=[...s].join(' ');},remove:(...names)=>{const s=new Set((this.class||'').split(' ').filter(Boolean));for(const n of names)s.delete(n);this.class=[...s].join(' ');},toggle:(n,f)=>{const has=(this.class||'').split(' ').includes(n);(f??!has)?this.classList.add(n):this.classList.remove(n);}};for(const [k,v]of Object.entries(attrs))if(k.startsWith('data-'))this.dataset[k.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=v;this.append(...children);}
+ closest(s){for(let n=this;n;n=n.parent)if(n.matches(s))return n;return null;}
  append(...nodes){for(const n of nodes.flat())if(n!=null){this.children.push(n);if(n instanceof Node){n.parent=this;if(this.tag==='select'&&this.value==null)this.value=n.value;}}}
  addEventListener(name,action){this.events[name]=action;}
  setAttribute(name,value){this[name]=value;}

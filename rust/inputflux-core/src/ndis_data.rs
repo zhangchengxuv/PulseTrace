@@ -1,7 +1,4 @@
-use crate::{
-    models::Answer,
-    packet::{self, Result as PacketResult},
-};
+use crate::packet::{self, Result as PacketResult};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 const FIELDS: [&str; 4] = ["ipv4_up", "ipv4_down", "ipv6_up", "ipv6_down"];
@@ -300,67 +297,5 @@ impl Data {
         self.previous_buffers_lost = self.buffers_lost;
         let status = json!({"rejection_reasons":self.reasons,"available":observed,"running":s.running,"reference_validated":false,"interface_id":self.luid.to_string(),"source":"ETW NDIS-PacketCapture","basis":"IP 层长度；IPv4 Total Length / IPv6 40 + Payload Length","quality":if incomplete{"incomplete_observation"}else{"observed_unverified_reference"},"rates":rates,"rates_incomplete":loss,"bytes":sums,"error":self.error,"start_status":s.start,"enable_status":s.enable,"process_status":s.processing,"events_lost":self.lost,"buffers_lost":self.buffers_lost,"note":"真实接口观测值，尚待独立抓包对照；不等于校园网账单。丢包/分片捕获/卸载/加密/WDS/jumbogram 会报告不完整，不估算补齐。"});
         json!({"status":status,"rows":rows})
-    }
-    pub fn call(&mut self, op: &str, p: &Value) -> Answer {
-        match op {
-            "owner" => Ok(json!(owner(
-                p["name"].as_str().ok_or("Invalid trace name")?
-            ))),
-            "configure" => {
-                self.index = p["index"].as_u64().ok_or("Invalid interface index")? as u32;
-                self.luid = p["luid"].as_u64().ok_or("Invalid interface identifier")?;
-                self.mac = serde_json::from_value(p["mac"].clone()).map_err(|e| e.to_string())?;
-                Ok(Value::Null)
-            }
-            "start_reset" => {
-                self.start_reset();
-                Ok(Value::Null)
-            }
-            "archive" => {
-                self.archive();
-                Ok(Value::Null)
-            }
-            "meta" => {
-                self.lost = p["lost"].as_u64().unwrap_or(0) as u32;
-                self.buffers_lost = p["buffers_lost"].as_u64().unwrap_or(0) as u32;
-                self.error = p["error"].as_str().unwrap_or("").into();
-                Ok(Value::Null)
-            }
-            "event" => {
-                let raw = p["bytes"]
-                    .as_array()
-                    .filter(|v| v.len() <= 65535)
-                    .ok_or("Invalid event size")?;
-                let mut bytes = Vec::with_capacity(raw.len());
-                for v in raw {
-                    bytes.push(
-                        v.as_u64()
-                            .filter(|v| *v <= 255)
-                            .ok_or("Invalid event byte")? as u8,
-                    );
-                }
-                self.event(Event {
-                    provider: p["provider"].as_bool().unwrap_or(true),
-                    id: p["id"].as_u64().unwrap_or(1001) as u16,
-                    version: p["version"].as_u64().unwrap_or(0) as u8,
-                    keyword: p["keyword"].as_u64().unwrap_or(0),
-                    time: p["time"].as_i64().unwrap_or(0),
-                    bytes: &bytes,
-                    start: p["start"].as_i64().unwrap_or(0),
-                    stop: p["stop"].as_i64().unwrap_or(0),
-                    cutoff: p["cutoff"].as_i64().unwrap_or(0),
-                });
-                Ok(Value::Null)
-            }
-            "snapshot" => Ok(self.snapshot(Status {
-                minute: p["minute"].as_i64().ok_or("Invalid protocol minute")?,
-                tick: p["tick"].as_u64().ok_or("Invalid protocol tick")?,
-                running: p["running"].as_bool().unwrap_or(false),
-                start: p["start_status"].as_u64().unwrap_or(21) as u32,
-                enable: p["enable_status"].as_u64().unwrap_or(21) as u32,
-                processing: p["process_status"].as_u64().unwrap_or(0) as u32,
-            })),
-            _ => Err("Unknown protocol capture operation".into()),
-        }
     }
 }

@@ -491,7 +491,7 @@ fn run_input_thread(shared: Arc<Shared>) {
 struct WorkerAdapter {
     shared: Arc<Shared>,
     network: network_model::Network,
-    ndis: ndis_native::Capture,
+    ndis: crate::collector_client::Ndis,
     requests: Vec<Option<Reply>>,
     ranking_icons: BTreeMap<String, String>,
     clear_requested: bool,
@@ -499,7 +499,7 @@ struct WorkerAdapter {
 
 impl WorkerAdapter {
     fn new(shared: Arc<Shared>) -> Self {
-        let mut ndis = ndis_native::Capture::new();
+        let mut ndis = crate::collector_client::Ndis::new();
         ndis.set_window(Some(shared.capture_window.clone()));
         Self {
             shared,
@@ -824,7 +824,7 @@ impl WorkerHost for WorkerAdapter {
                 let cleared = self.clear_requested;
                 if self.clear_requested {
                     self.network = network_model::Network::default();
-                    let mut ndis = ndis_native::Capture::new();
+                    let mut ndis = crate::collector_client::Ndis::new();
                     ndis.set_window(Some(self.shared.capture_window.clone()));
                     self.ndis = ndis;
                     self.clear_requested = false;
@@ -1116,10 +1116,6 @@ impl Service {
         }
     }
 
-    pub(crate) fn capture_enabled(&self) -> bool {
-        self.shared.capture_enabled()
-    }
-
     pub(crate) fn notify(&self, event: u32, a: u64, b: u64, c: u64) {
         match event {
             0 => self.shared.on_ready(a as usize),
@@ -1135,10 +1131,17 @@ impl Service {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn capture_enabled(&self) -> bool {
+        self.shared.capture_enabled()
+    }
+
+    #[cfg(test)]
     pub(crate) fn on_keyboard(&self, device: usize, scan: u16, flags: u16, vk: u16, minute: i64) {
         self.shared.on_keyboard(device, scan, flags, vk, minute);
     }
 
+    #[cfg(test)]
     pub(crate) fn on_tick(&self, mouse: &input_state::Mouse) {
         self.shared.on_tick_mouse(mouse);
     }

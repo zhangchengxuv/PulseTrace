@@ -1,5 +1,5 @@
 param(
-    [string]$Executable=(Join-Path (Split-Path -Parent $PSScriptRoot) 'build\llvm-release\PulseTrace.exe'),
+    [string]$Executable=(Join-Path (Split-Path -Parent $PSScriptRoot) 'build\rust-release\InputFlux.exe'),
     [int]$Cycles=2,
     [string]$DataDirectory='',
     [ValidateSet('UI','Core','Window')][string]$Mode='UI',

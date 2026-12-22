@@ -1,5 +1,12 @@
 # InputFlux（原 PulseTrace）开发状态
 
+## 彻底移除遗留 C++、FFI 与 CMake 外壳，切换纯 Cargo 工程（2026-12-22）
+
+- **资源与版本源迁入 Rust**：将 Windows 资源文件迁至 `rust/inputflux-core/resources/`（`InputFlux.rc`、`InputFlux.manifest`、`resource.h`），并将 `rust/inputflux-core/Cargo.toml`（同步更新 `Cargo.lock`）的 `version = "1.1.3"` 确立为唯一版本源；`build.rs` 直接读取 `CARGO_PKG_VERSION` 并移除 `staticlib` 产物类型。
+- **彻底删除 C++ 与 CMake 遗留层**：删除 `src/`（42 文件）、`include/`（33 文件）、`cmake/`、`CMakeLists.txt`、`.clang-format`、`rust/inputflux-core/src/ffi.rs`（1,588 行）、94 个旧 C++ 测试与参照文件（`tests/*.cpp`、`tests/reference/`），以及过期脚本（`bootstrap-music.ps1`、`install.ps1`、`publish-release.ps1`、`generate-icons.ps1`、`test-installer*.ps1`、`test-legacy-layout.ps1`）与旧图标 `assets/PulseTrace.ico`；将安装脚本重命名为 `installer/InputFlux.iss`。
+- **Rust 死代码清理与 NDIS 采集修复**：移除 `ffi.rs` 暴露出的全部 FFI 专用胶水函数与 `models::Model`，同时将 `core_service.rs` 中的 `WorkerAdapter.ndis` 切换为 `collector_client::Ndis`（恢复非管理员模式通过 `InputFluxCollector` 服务采集 NDIS 流量），并在 `desktop_security.rs` 补充安装目录安全校验单元测试。
+- **纯 Cargo 构建与测试流水线**：重写 `tools/build.ps1` 为纯 Cargo 构建与测试脚本（自动执行 `generate-locales.cjs`、`cargo build`、产物整理、`cargo test` 与全部 22 项 `tests/*.cjs`），同步更新 `tools/bootstrap-deps.ps1`、`tools/package.ps1`、`tools/build-installer.ps1`、`tools/publish-dual.ps1`、`tools/prepare-release.ps1`、`tools/test-package.ps1`、`THIRD-PARTY-NOTICES.md`、`docs/build.md` 与 `tests/readme_docs_tests.cjs`。
+
 ## InputFlux v1.1.3 全窗口实时亚克力模糊双源发布（2026-12-10）
 
 - 同步 `113e992` 全窗口实时模糊调整：毛玻璃主题下将 Win11 原生亚克力实时模糊扩展至顶部原生标题栏（`DWMWA_COLOR_NONE`）与主工作区／卡片半透明层，微调次级文字对比度；非毛玻璃模式及系统关闭透明时仍自动回退实色。
